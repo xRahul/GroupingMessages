@@ -136,13 +136,7 @@ public class SmsActivity extends AppCompatActivity {
       Map<String, String> resolvedContactNames =
           ExternalContentBridge.getContactNames(this, addressSet);
 
-      Map<Long, String> resolvedCategories = new HashMap<>();
-      for (Map<String, String> category : CategoryDao.getAllVisibleCategories(this)) {
-        resolvedCategories.put(
-            Long.parseLong(category.get(DatabaseContract.Category._ID)),
-            category.get(DatabaseContract.Category.KEY_NAME)
-        );
-      }
+      Map<Long, String> resolvedCategories = CategoryDao.getVisibleCategoryNameMap(this);
 
       Map<Long, TrainSms.Suggestion> resolvedSuggestions = reviewMode
           ? TrainSms.suggestCategories(this, loadedSms)

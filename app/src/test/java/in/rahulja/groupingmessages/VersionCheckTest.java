@@ -69,24 +69,24 @@ public class VersionCheckTest {
   }
 
   @Test
-  public void missingRedirectLocationIsError() {
+  public void missingRedirectLocationIsNetworkError() {
     when(connection.getHeaderField("Location")).thenReturn(null);
 
-    assertEquals(SettingsViewModel.VersionState.ERROR,
+    assertEquals(SettingsViewModel.VersionState.NETWORK_ERROR,
         viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
     assertTimeoutsSet();
   }
 
   @Test
-  public void thrownConnectionFailureIsError() {
+  public void thrownConnectionFailureIsParseError() {
     // getHeaderField(String) declares no checked exceptions; real read
     // timeouts surface as SocketTimeoutException wrapped at runtime
     doThrow(new java.io.UncheckedIOException(
         new java.net.SocketTimeoutException("connect timed out")))
         .when(connection).getHeaderField("Location");
 
-    assertEquals(SettingsViewModel.VersionState.ERROR,
+    assertEquals(SettingsViewModel.VersionState.PARSE_ERROR,
         viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
     assertTimeoutsSet();
@@ -103,7 +103,7 @@ public class VersionCheckTest {
     when(connection.getHeaderField("Location"))
         .thenReturn("https://evil.example/releases/tag/v9.9.9");
 
-    assertEquals(SettingsViewModel.VersionState.ERROR, viewModel.fetchLatestVersion());
+    assertEquals(SettingsViewModel.VersionState.UNTRUSTED_URL, viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
   }
 

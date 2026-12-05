@@ -239,6 +239,17 @@ public final class CategoryDao {
     return db.insert(DatabaseContract.Category.TABLE_NAME, null, values);
   }
 
+  public static Map<Long, String> getVisibleCategoryNameMap(Context context) {
+    Map<Long, String> map = new HashMap<>();
+    for (Map<String, String> category : getAllVisibleCategories(context)) {
+      map.put(
+          Long.parseLong(category.get(DatabaseContract.Category._ID)),
+          category.get(DatabaseContract.Category.KEY_NAME)
+      );
+    }
+    return map;
+  }
+
   private static long updateMap(Context context, Map<String, String> category) {
 
     ContentValues values = contentValuesFromMap(category);

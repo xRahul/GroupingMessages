@@ -114,15 +114,17 @@ public final class SmsCategorizer {
      * Builds candidate features against an explicit IDF corpus. Use this when
      * the documents being scored are not the corpus that defines IDF — for
      * example, re-scoring stored SMS against the user's trained exemplars.
+     * <p>Caller must not mutate {@code corpusTexts} or {@code candidateTexts}
+     * after calling this method.</p>
      */
     public static Batch build(List<String> corpusTexts, List<String> candidateTexts,
         List<String> stopwords, String mode) {
       List<String> corpus = corpusTexts == null
           ? new ArrayList<String>()
-          : new ArrayList<>(corpusTexts);
+          : corpusTexts;
       List<String> candidates = candidateTexts == null
           ? new ArrayList<String>()
-          : new ArrayList<>(candidateTexts);
+          : candidateTexts;
       TextVectorizer vectorizer = new TextVectorizer(stopwords);
       if (MODE_LEGACY_LEVENSHTEIN.equals(mode)) {
         return new Batch(mode, vectorizer, candidates, null, null, null,

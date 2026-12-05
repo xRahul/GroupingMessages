@@ -45,20 +45,25 @@ public final class ConfigDao {
   }
 
   public static void put(Context context, String key, String value) {
-
+    String existing = getValue(context, key);
+    if (value.equals(existing)) {
+      return;
+    }
     ContentValues values = new ContentValues();
-    values.put(DatabaseContract.Config.KEY_NAME, key);
     values.put(DatabaseContract.Config.KEY_VALUE, value);
-    Log.i(TAG, "Values: " + values);
-
     SQLiteDatabase db = AppDatabase.get(context);
-    long resultId = db.insertWithOnConflict(
-        DatabaseContract.Config.TABLE_NAME,
-        DatabaseContract.Config._ID,
-        values,
-        SQLiteDatabase.CONFLICT_REPLACE
-    );
-
+    long resultId;
+    if (existing == null) {
+      values.put(DatabaseContract.Config.KEY_NAME, key);
+      resultId = db.insert(DatabaseContract.Config.TABLE_NAME, null, values);
+    } else {
+      resultId = db.update(
+          DatabaseContract.Config.TABLE_NAME,
+          values,
+          DatabaseContract.Config.KEY_NAME + " = ?",
+          new String[] { key }
+      );
+    }
     Log.i(TAG, "Result Id: " + resultId);
   }
 

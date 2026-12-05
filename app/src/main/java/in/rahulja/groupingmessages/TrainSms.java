@@ -2,8 +2,13 @@ package in.rahulja.groupingmessages;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
 import androidx.preference.PreferenceManager;
 import android.util.Log;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -18,7 +23,7 @@ import in.rahulja.groupingmessages.model.Sms;
 @SuppressWarnings("WeakerAccess") public class TrainSms {
 
   private static final String CLEAN_SMS = DatabaseContract.Sms.KEY_CLEANED_SMS;
-  private static String[] stopWordsofwordnet = {
+  private static final Set<String> DEFAULT_STOP_WORDS = new HashSet<>(Arrays.asList(
       "without", "see", "unless", "due", "also", "must", "might", "like", "will", "may", "can",
       "much", "every", "the", "in", "other", "this", "the", "many", "any", "an", "or", "for", "in",
       "an", "is", "a", "about", "above", "after", "again", "against", "all", "am", "an",
@@ -37,11 +42,39 @@ import in.rahulja.groupingmessages.model.Sms;
       "whats", "when", "whens", "where", "wheres", "which", "while", "who", "whos", "whom", "why",
       "whys", "with", "wont", "would", "wouldnt", "you", "youd", "youll", "youre", "youve", "your",
       "yours", "yourself", "yourselves"
-  };
-  private static final Set<String> stopWordsSet = new HashSet<>(Arrays.asList(stopWordsofwordnet));
+  ));
+
+  private static volatile Set<String> cachedStopWords = null;
 
   private TrainSms() {
     // empty constructor
+  }
+
+  private static Set<String> getStopWords(Context context) {
+    if (cachedStopWords != null) {
+      return cachedStopWords;
+    }
+    Set<String> words = DEFAULT_STOP_WORDS;
+    try (InputStream is = context.getResources().openRawResource(R.raw.stopwords);
+         BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
+      Set<String> loaded = new HashSet<>();
+      String line;
+      while ((line = reader.readLine()) != null) {
+        line = line.trim();
+        if (!line.isEmpty()) {
+          loaded.add(line);
+        }
+      }
+      if (!loaded.isEmpty()) {
+        words = loaded;
+      }
+    } catch (Resources.NotFoundException e) {
+      // Resource not found, use defaults
+    } catch (IOException e) {
+      Log.w("GM/TrainSms", "Failed to load stopwords resource", e);
+    }
+    cachedStopWords = words;
+    return words;
   }
 
   /** Best category suggestion for an unclassified message. */
@@ -66,18 +99,20 @@ import in.rahulja.groupingmessages.model.Sms;
       return suggestions;
     }
 
-    List<Map<String, String>> exemplars = cleanListOfSms(SmsDao.getSelfTrained(context));
+    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
+    Set<String> stopWords = getStopWords(context);
+
+    List<Map<String, String>> exemplars = cleanListOfSms(SmsDao.getSelfTrained(context), stopWords);
     if (exemplars.isEmpty()) {
       return suggestions;
     }
 
-    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
     SmsCategorizer.Batch batch = SmsCategorizer.Batch.build(
-        cleanedTextsOf(exemplars), new ArrayList<>(stopWordsSet), mode);
+        cleanedTextsOf(exemplars), new ArrayList<>(stopWords), mode);
 
     for (Sms sms : smsList) {
-      double[] scores = batch.scores(cleanString(sms.getAddress() + " " + sms.getBody()));
+      double[] scores = batch.scores(cleanString(sms.getAddress() + " " + sms.getBody(), stopWords));
       int bestIndex = -1;
       double bestScore = -1.0;
       for (int i = 0; i < scores.length; i++) {
@@ -101,17 +136,18 @@ import in.rahulja.groupingmessages.model.Sms;
 
     List<Map<String, String>> trainedLatestSmsList = new ArrayList<>();
 
-    List<Map<String, String>> cleanedSmsListToTrain = cleanListOfSms(smsListToTrain);
-    List<Map<String, String>> cleanedSmsListToTrainAgainst = cleanListOfSms(smsListToTrainAgainst);
-
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
     String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
     double limitSimScore = prefs.getInt("key_similarity_score",
         SmsCategorizer.defaultThresholdPercent(mode)) / (double) 100;
+    Set<String> stopWords = getStopWords(context);
+
+    List<Map<String, String>> cleanedSmsListToTrain = cleanListOfSms(smsListToTrain, stopWords);
+    List<Map<String, String>> cleanedSmsListToTrainAgainst = cleanListOfSms(smsListToTrainAgainst, stopWords);
 
     List<String> exemplarTexts = cleanedTextsOf(cleanedSmsListToTrainAgainst);
     SmsCategorizer.Batch batch =
-        SmsCategorizer.Batch.build(exemplarTexts, new ArrayList<>(stopWordsSet), mode);
+        SmsCategorizer.Batch.build(exemplarTexts, new ArrayList<>(stopWords), mode);
 
     for (Map<String, String> toTrainSmsMap : cleanedSmsListToTrain) {
 
@@ -179,18 +215,18 @@ import in.rahulja.groupingmessages.model.Sms;
     return trainedLatestSmsList;
   }
 
-  private static List<Map<String, String>> cleanListOfSms(List<Map<String, String>> smsList) {
+  private static List<Map<String, String>> cleanListOfSms(List<Map<String, String>> smsList, Set<String> stopWords) {
 
     List<Map<String, String>> cleanedSmsList = new ArrayList<>();
 
     for (Map<String, String> smsMap : smsList) {
-      cleanedSmsList.add(cleanSmsMap(smsMap));
+      cleanedSmsList.add(cleanSmsMap(smsMap, stopWords));
     }
 
     return cleanedSmsList;
   }
 
-  private static Map<String, String> cleanSmsMap(Map<String, String> sms) {
+  private static Map<String, String> cleanSmsMap(Map<String, String> sms, Set<String> stopWords) {
 
     if (sms.get(CLEAN_SMS) == null ||
         (sms.get(CLEAN_SMS) != null && sms.get(CLEAN_SMS).isEmpty())
@@ -199,7 +235,7 @@ import in.rahulja.groupingmessages.model.Sms;
           CLEAN_SMS,
           cleanString(sms.get(DatabaseContract.Sms.KEY_ADDRESS)
               + " "
-              + sms.get(DatabaseContract.Sms.KEY_BODY))
+              + sms.get(DatabaseContract.Sms.KEY_BODY), stopWords)
       );
     }
 
@@ -212,7 +248,7 @@ import in.rahulja.groupingmessages.model.Sms;
    * Optimized to use single-pass character iteration to avoid Regex overhead
    * and reduce garbage collection.
    */
-  private static String cleanString(String s) {
+  private static String cleanString(String s, Set<String> stopWords) {
     if (s == null || s.isEmpty()) {
       return "";
     }
@@ -228,7 +264,7 @@ import in.rahulja.groupingmessages.model.Sms;
       } else if (isPunctuation(c) || Character.isWhitespace(c)) {
         if (currentWord.length() > 0) {
           String word = currentWord.toString();
-          if (!stopWordsSet.contains(word)) {
+          if (!stopWords.contains(word)) {
             sb.append(" ").append(word);
           }
           currentWord.setLength(0);
@@ -240,7 +276,7 @@ import in.rahulja.groupingmessages.model.Sms;
 
     if (currentWord.length() > 0) {
       String word = currentWord.toString();
-      if (!stopWordsSet.contains(word)) {
+      if (!stopWords.contains(word)) {
         sb.append(" ").append(word);
       }
     }
@@ -264,21 +300,23 @@ import in.rahulja.groupingmessages.model.Sms;
 
     List<Map<String, String>> allSms = SmsDao.getAll(context);
     List<Map<String, String>> reTrainedSmsList = new ArrayList<>();
-    List<Map<String, String>> cleanedAllSms = cleanListOfSms(allSms);
-    List<Map<String, String>> cleanedExemplars =
-        cleanListOfSms(SmsDao.getSelfTrained(context));
-    Map<String, String> cleanedTrainedSms = cleanSmsMap(trainedSms);
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
     String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
     double limitSimScore = prefs.getInt("key_similarity_score",
         SmsCategorizer.defaultThresholdPercent(mode)) / (double) 100;
+    Set<String> stopWords = getStopWords(context);
+
+    List<Map<String, String>> cleanedAllSms = cleanListOfSms(allSms, stopWords);
+    List<Map<String, String>> cleanedExemplars =
+        cleanListOfSms(SmsDao.getSelfTrained(context), stopWords);
+    Map<String, String> cleanedTrainedSms = cleanSmsMap(trainedSms, stopWords);
 
     List<String> candidateTexts = cleanedTextsOf(cleanedAllSms);
     List<String> corpusTexts = cleanedTextsOf(cleanedExemplars);
     // Keep IDF on the exemplar corpus so first-pass and retrain scores agree.
     SmsCategorizer.Batch batch = SmsCategorizer.Batch.build(
-        corpusTexts, candidateTexts, new ArrayList<>(stopWordsSet), mode);
+        corpusTexts, candidateTexts, new ArrayList<>(stopWords), mode);
     double[] scores = batch.scores(cleanedTrainedSms.get(CLEAN_SMS));
 
     for (int i = 0; i < cleanedAllSms.size(); i++) {

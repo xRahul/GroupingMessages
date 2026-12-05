@@ -7,8 +7,16 @@ import java.util.concurrent.Executors;
 
 public class AppExecutors {
 
-  private static final ExecutorService DISK_IO = Executors.newSingleThreadExecutor();
-  private static final ExecutorService NETWORK_IO = Executors.newSingleThreadExecutor();
+  private static final ExecutorService DISK_IO = Executors.newSingleThreadExecutor(r -> {
+    Thread t = new Thread(r);
+    t.setDaemon(true);
+    return t;
+  });
+  private static final ExecutorService NETWORK_IO = Executors.newSingleThreadExecutor(r -> {
+    Thread t = new Thread(r);
+    t.setDaemon(true);
+    return t;
+  });
 
   public static void disk(Runnable r) {
     DISK_IO.execute(r);

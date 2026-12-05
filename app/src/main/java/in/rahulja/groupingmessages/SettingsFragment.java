@@ -133,7 +133,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         versionSummary = BuildConfig.VERSION_NAME + " "
             + getString(R.string.version_summary_check_disabled);
         break;
-      case ERROR:
+      case NETWORK_ERROR:
+      case HTTP_ERROR:
+      case PARSE_ERROR:
+      case UNTRUSTED_URL:
       default:
         // legacy behavior: failed check leaves the plain version summary
         return;

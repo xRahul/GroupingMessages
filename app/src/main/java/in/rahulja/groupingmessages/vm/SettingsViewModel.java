@@ -17,7 +17,15 @@ import java.net.URL;
 
 public class SettingsViewModel extends AndroidViewModel {
 
-  public enum VersionState { UP_TO_DATE, OUTDATED, ERROR, DISABLED }
+  public enum VersionState {
+    UP_TO_DATE,
+    OUTDATED,
+    DISABLED,
+    NETWORK_ERROR,
+    HTTP_ERROR,
+    PARSE_ERROR,
+    UNTRUSTED_URL
+  }
 
   public static final String PREF_CHECK_UPDATES = "key_check_updates";
   public static final int CONNECT_TIMEOUT_MS = 5000;
@@ -68,7 +76,7 @@ public class SettingsViewModel extends AndroidViewModel {
       Log.d("GM/updateUrl", secondUrl);
       if (!isTrustedReleaseUrl(secondUrl)) {
         latestVersionUrl = null;
-        return VersionState.ERROR;
+        return VersionState.UNTRUSTED_URL;
       }
       String tag = lastPathSegment(secondUrl);
       if (tag != null && tag.startsWith("v")) {
@@ -80,10 +88,14 @@ public class SettingsViewModel extends AndroidViewModel {
       }
       latestVersionUrl = secondUrl;
       return VersionState.OUTDATED;
-    } catch (Throwable t) {
-      Log.e("GM/SettingsViewModel", "version check failed: " + t);
+    } catch (IOException e) {
+      Log.e("GM/SettingsViewModel", "version check failed: " + e);
       latestVersionUrl = null;
-      return VersionState.ERROR;
+      return VersionState.NETWORK_ERROR;
+    } catch (Exception e) {
+      Log.e("GM/SettingsViewModel", "version check failed: " + e);
+      latestVersionUrl = null;
+      return VersionState.PARSE_ERROR;
     } finally {
       if (connection != null) {
         connection.disconnect();

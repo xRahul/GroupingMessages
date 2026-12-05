@@ -47,9 +47,13 @@ public final class DatabaseBackup {
    */
   public static void importDb(Context context) throws IOException {
     File sd = context.getExternalFilesDir(null);
-    File backupDB = backupFile(sd);
+    File backupDB = new File(sd, BACKUP_DB_PATH);
+    if (!backupDB.isFile()) {
+      throw new IOException("Backup file missing: " + backupDB.getAbsolutePath());
+    }
 
     synchronized (AppDatabase.class) {
+      verifySqliteHeader(backupDB);
       AppDatabase.close(context);
 
       try {
@@ -58,9 +62,6 @@ public final class DatabaseBackup {
         deleteIfExists(sidecar(currentDB, SHM_SUFFIX));
 
         copyFile(backupDB, tmpOf(currentDB));
-        // Re-verify inside the lock: the backup file can change between the
-        // pre-flight check and the copy above. Installing a non-SQLite or
-        // foreign-schema file triggers silent data loss on next open.
         validateBackup(tmpOf(currentDB));
         rename(tmpOf(currentDB), currentDB);
       } catch (IOException e) {
@@ -281,17 +282,7 @@ public final class DatabaseBackup {
     }
   }
 
-  private static File backupFile(File sd) throws IOException {
-    if (sd == null || !sd.canWrite()) {
-      throw new IOException("External storage not writable: " + sd);
-    }
-    File backupDB = new File(sd, BACKUP_DB_PATH);
-    if (!backupDB.isFile()) {
-      throw new IOException("Backup file missing: " + backupDB.getAbsolutePath());
-    }
-    verifySqliteHeader(backupDB);
-    return backupDB;
-  }
+
 
   private static File tmpOf(File target) {
     return new File(target.getParentFile(), target.getName() + TMP_SUFFIX);
