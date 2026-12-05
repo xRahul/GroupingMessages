@@ -18,6 +18,7 @@ import in.rahulja.groupingmessages.db.ConfigDao;
   private static final String SMS_URI_INBOX = "content://sms/inbox";
   private static final String GM_CURSOR = "GM/cursor";
   private static final String CURSOR_IS_NULL = "Cursor is null: ";
+  private static final int MAX_SMS_PER_SYNC = 500;
 
   private ExternalContentBridge() {
     //empty constructor
@@ -64,7 +65,8 @@ import in.rahulja.groupingmessages.db.ConfigDao;
         int indexAddress = cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_ADDRESS);
         Map<String, String> smsTemp;
 
-        while (!cursor.isAfterLast()) {
+        int count = 0;
+        while (!cursor.isAfterLast() && count < MAX_SMS_PER_SYNC) {
 
           long providerId = cursor.getLong(indexId);
           long longDate = cursor.getLong(indexDate);
@@ -89,6 +91,7 @@ import in.rahulja.groupingmessages.db.ConfigDao;
           if (latestSms.size() == 1) {
             firstInboxSmsId = providerId;
           }
+          count++;
           cursor.moveToNext();
         }
       } else {

@@ -21,4 +21,10 @@ public class AppExecutors {
   public static void main(Runnable r) {
     new Handler(Looper.getMainLooper()).post(r);
   }
+
+  /** Shuts down background executors. For test cleanup only. */
+  public static void shutdown() {
+    DISK_IO.shutdownNow();
+    NETWORK_IO.shutdownNow();
+  }
 }

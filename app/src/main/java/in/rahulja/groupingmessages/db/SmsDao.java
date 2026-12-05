@@ -187,7 +187,15 @@ public final class SmsDao {
       for (Map<String, String> trainedSmsMap : trainedInboxSms) {
 
         long longDate = Long.parseLong(trainedSmsMap.get(DatabaseContract.Sms.KEY_DATE));
-        long insertResult = insertInTransaction(localDb, trainedSmsMap);
+        long insertResult;
+        try {
+          insertResult = insertInTransaction(localDb, trainedSmsMap);
+        } catch (Exception e) {
+          numSmsError += 1;
+          // Never log the row: it contains the sender address and message body.
+          Log.e("GM/insertSms", "Some error occured while inserting sms", e);
+          continue;
+        }
 
         if (insertResult >= 0) {
           numSmsStored += 1;
@@ -198,7 +206,7 @@ public final class SmsDao {
         } else {
           numSmsError += 1;
           // Never log the row: it contains the sender address and message body.
-          Log.e("GM/insertSms", "Some error occured while inserting sms");
+          Log.e("GM/insertSms", "Insert failed with result " + insertResult);
         }
       }
       localDb.setTransactionSuccessful();
@@ -628,19 +636,12 @@ public final class SmsDao {
     }
 
     ContentValues values = contentValuesFromMap(sms);
-    long insertResult;
-    try {
-      insertResult = db.insertWithOnConflict(
-          DatabaseContract.Sms.TABLE_NAME,
-          null,
-          values,
-          SQLiteDatabase.CONFLICT_IGNORE
-      );
-    } catch (Exception e) {
-      Log.e("GM/insertIntoSms", "Error occurred while inserting sms", e);
-      insertResult = -1;
-    }
-    return insertResult;
+    return db.insertWithOnConflict(
+        DatabaseContract.Sms.TABLE_NAME,
+        null,
+        values,
+        SQLiteDatabase.CONFLICT_IGNORE
+    );
   }
 
   private static long updateMap(Context context, Map<String, String> sms) {

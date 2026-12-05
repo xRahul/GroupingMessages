@@ -26,7 +26,7 @@ public final class BackupCrypto {
   private static final byte[] MAGIC = { 'G', 'M', 'B', 'K', '1' };
   private static final int SALT_LENGTH = 16;
   private static final int IV_LENGTH = 12;
-  private static final int ITERATIONS = 210_000;
+  private static final int ITERATIONS = 600_000;
   private static final int MAX_ITERATIONS = 1_000_000;
   private static final int KEY_BITS = 256;
   private static final int TAG_BITS = 128;
