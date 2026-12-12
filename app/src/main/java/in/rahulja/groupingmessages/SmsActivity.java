@@ -74,6 +74,9 @@ public class SmsActivity extends AppCompatActivity {
   private int searchGeneration;
   private volatile int loadGeneration;
   private ActionMode selectionActionMode;
+  // Last touched/focused row: the overflow Delete target. NO_POSITION until
+  // the user interacts with a row (holder click/long-press/focus tracking).
+  private int focusedRowPosition = RecyclerView.NO_POSITION;
   private SmsListArrayAdapter smsItemsAdapter;
   private SmsListViewModel smsListViewModel;
   Snackbar pendingUndoSnackbar;
@@ -358,17 +361,30 @@ public class SmsActivity extends AppCompatActivity {
     smsListViewModel.swipeDelete(sms, categoryId);
   }
 
-  /** Visible swipe equivalent: same pendingRemoval dispatch a swipe uses. */
-  boolean deleteFirstVisibleSms() {
-    if (smsItemsAdapter == null || smsItemsAdapter.getItemCount() == 0) {
+  /** Records the last touched/focused row for the overflow Delete target. */
+  void noteRowTouched(int position) {
+    if (position != RecyclerView.NO_POSITION) {
+      focusedRowPosition = position;
+    }
+  }
+
+  boolean hasFocusedRow() {
+    return smsItemsAdapter != null
+        && SmsListArrayAdapter.isValidPosition(focusedRowPosition,
+            smsItemsAdapter.getItemCount());
+  }
+
+  /**
+   * Overflow Delete: deletes the last touched/focused row via the same
+   * pendingRemoval dispatch a swipe uses. With no row focused it is a no-op
+   * (the menu item is disabled in onPrepareOptionsMenu); overflow Undo is
+   * unaffected. Long-press row Delete is unchanged.
+   */
+  boolean deleteFocusedVisibleSms() {
+    if (!hasFocusedRow()) {
       return false;
     }
-    int position = llm != null ? llm.findFirstVisibleItemPosition()
-        : RecyclerView.NO_POSITION;
-    if (!SmsListArrayAdapter.isValidPosition(position, smsItemsAdapter.getItemCount())) {
-      position = 0;
-    }
-    smsItemsAdapter.pendingRemoval(position);
+    smsItemsAdapter.pendingRemoval(focusedRowPosition);
     return true;
   }
 
@@ -429,8 +445,7 @@ public class SmsActivity extends AppCompatActivity {
     }
     MenuItem deleteItem = menu.findItem(R.id.action_sms_delete);
     if (deleteItem != null) {
-      deleteItem.setEnabled(smsItemsAdapter != null
-          && smsItemsAdapter.getItemCount() > 0);
+      deleteItem.setEnabled(hasFocusedRow());
     }
     // Return true to show menu
     return true;
@@ -676,7 +691,7 @@ public class SmsActivity extends AppCompatActivity {
     int id = item.getItemId();
 
     if (id == R.id.action_sms_delete) {
-      deleteFirstVisibleSms();
+      deleteFocusedVisibleSms();
       return true;
     }
     if (id == R.id.action_sms_undo_delete) {

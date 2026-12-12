@@ -75,6 +75,12 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
     // 3. Set the "onClick" listener of the holder
     itemView.setOnClickListener(this);
     itemView.setOnLongClickListener(this);
+    // Focus tracking: the last focused row is the overflow Delete target.
+    itemView.setOnFocusChangeListener((view, hasFocus) -> {
+      if (hasFocus && context instanceof SmsActivity) {
+        ((SmsActivity) context).noteRowTouched(getAdapterPosition());
+      }
+    });
     listItemContent.setOnClickListener(this);
     smsBodyTextView.setOnClickListener(this);
   }
@@ -121,6 +127,9 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
 
   @Override
   public void onClick(View v) {
+    if (context instanceof SmsActivity) {
+      ((SmsActivity) context).noteRowTouched(getAdapterPosition());
+    }
     if (context instanceof SmsActivity && ((SmsActivity) context).isSelectionMode()
         && v.getId() != smsCategoryButton.getId()) {
       ((SmsActivity) context).toggleSelection(sms);
@@ -160,6 +169,7 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
   @Override
   public boolean onLongClick(View view) {
     if (context instanceof SmsActivity) {
+      ((SmsActivity) context).noteRowTouched(getAdapterPosition());
       // Long-press shows the visible row menu (Delete/Undo/Select); Select
       // inside it keeps the previous selection-mode entry point.
       ((SmsActivity) context).showSmsRowMenu(sms, view);

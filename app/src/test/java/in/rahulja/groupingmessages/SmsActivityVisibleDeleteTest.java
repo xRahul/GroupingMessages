@@ -158,6 +158,11 @@ public class SmsActivityVisibleDeleteTest {
     viewModel.refresh(SmsListViewModel.ALL_CATEGORIES);
     drainUntilAdapterPopulated();
 
+    // Overflow Delete now targets the last touched row: touch the only row.
+    androidx.recyclerview.widget.RecyclerView.ViewHolder holder = holderAt(0);
+    assertNotNull(holder);
+    holder.itemView.performClick();
+
     MenuBuilder menu = new MenuBuilder(activity);
     activity.onCreateOptionsMenu(menu);
     MenuItem delete = menu.findItem(R.id.action_sms_delete);
@@ -177,6 +182,80 @@ public class SmsActivityVisibleDeleteTest {
     assertTrue(storedContainsBody("overflow visible delete"));
     assertFalse(viewModel.hasLiveUndo());
     assertNotNull(target);
+  }
+
+  private androidx.recyclerview.widget.RecyclerView.ViewHolder holderAt(int position) {
+    try {
+      Field f = SmsActivity.class.getDeclaredField("listView");
+      f.setAccessible(true);
+      androidx.recyclerview.widget.RecyclerView list =
+          (androidx.recyclerview.widget.RecyclerView) f.get(activity);
+      return list.findViewHolderForAdapterPosition(position);
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  // I4: overflow Delete targets the last touched/focused row, not whatever
+  // happens to be first visible.
+  @Test
+  public void overflowDeleteTargetsLastTouchedRow() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "News");
+    insertSms(1000L, "oldest body", categoryId);
+    insertSms(2000L, "middle body", categoryId);
+    insertSms(3000L, "newest body", categoryId);
+    viewModel.refresh(SmsListViewModel.ALL_CATEGORIES);
+    drainUntilAdapterPopulated();
+    drainDisk();
+
+    // Adapter order is newest first: position 2 is the oldest row.
+    androidx.recyclerview.widget.RecyclerView.ViewHolder holder = holderAt(2);
+    assertNotNull("row 2 holder must be laid out to touch it", holder);
+    holder.itemView.performClick();
+
+    MenuBuilder menu = new MenuBuilder(activity);
+    activity.onCreateOptionsMenu(menu);
+    assertTrue(activity.onOptionsItemSelected(menu.findItem(R.id.action_sms_delete)));
+    drainDisk();
+
+    assertFalse("overflow delete must hit the touched row",
+        storedContainsBody("oldest body"));
+    assertTrue(storedContainsBody("middle body"));
+    assertTrue(storedContainsBody("newest body"));
+  }
+
+  // I4: with no row touched/focused, overflow Delete is disabled and a
+  // dispatched click deletes nothing (overflow Undo still works).
+  @Test
+  public void overflowDeleteWithoutRowFocusIsDisabledNoOp() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "News");
+    Sms target = insertSms(1000L, "untouched body", categoryId);
+    viewModel.refresh(SmsListViewModel.ALL_CATEGORIES);
+    drainUntilAdapterPopulated();
+    drainDisk();
+
+    MenuBuilder menu = new MenuBuilder(activity);
+    activity.onCreateOptionsMenu(menu);
+    activity.onPrepareOptionsMenu(menu);
+    MenuItem delete = menu.findItem(R.id.action_sms_delete);
+    assertFalse("delete must be disabled until a row is touched/focused",
+        delete.isEnabled());
+    assertTrue(activity.onOptionsItemSelected(delete));
+    drainDisk();
+    assertTrue("no-focus overflow delete must not delete anything",
+        storedContainsBody("untouched body"));
+    assertFalse(viewModel.hasLiveUndo());
+
+    // Overflow Undo is unaffected by focus: a swipe-path delete still undoes.
+    viewModel.swipeDelete(target, SmsListViewModel.ALL_CATEGORIES);
+    drainDisk();
+    assertFalse(storedContainsBody("untouched body"));
+    activity.onPrepareOptionsMenu(menu);
+    MenuItem undo = menu.findItem(R.id.action_sms_undo_delete);
+    assertTrue(undo.isVisible());
+    assertTrue(activity.onOptionsItemSelected(undo));
+    drainDisk();
+    assertTrue(storedContainsBody("untouched body"));
   }
 
   @Test
