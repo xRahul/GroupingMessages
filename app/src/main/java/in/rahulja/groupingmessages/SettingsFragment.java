@@ -46,7 +46,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   private SwitchPreferenceCompat checkUpdatesPref;
   private ActivityResultLauncher<String> exportLauncher;
   private ActivityResultLauncher<String[]> importLauncher;
-  private char[] pendingExportPassphrase;
 
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -57,9 +56,21 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     initVersionCheck();
   }
 
+  /** Export is create-new only; the system picker confirms any overwrite. */
+  static ActivityResultContracts.CreateDocument createExportContract() {
+    return new ActivityResultContracts.CreateDocument("application/octet-stream");
+  }
+
+  private SettingsViewModel ensureSettingsViewModel() {
+    if (settingsViewModel == null) {
+      settingsViewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
+    }
+    return settingsViewModel;
+  }
+
   private void registerBackupLaunchers() {
     exportLauncher = registerForActivityResult(
-        new ActivityResultContracts.CreateDocument("application/octet-stream"),
+        createExportContract(),
         uri -> {
           if (uri != null) {
             asyncExportDb(uri);
@@ -107,7 +118,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     if (versionPref != null) {
       versionPref.setSummary(versionSummary);
     }
-    settingsViewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
+    settingsViewModel = ensureSettingsViewModel();
     settingsViewModel.getVersionState().observe(this,
         state -> applyVersionState(state));
     settingsViewModel.checkLatestVersion();
@@ -327,9 +338,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         .setMessage(R.string.export_encrypt_message)
         .setView(input)
         .setPositiveButton(R.string.ok, (dialog, which) -> {
-          clearPendingExportPassphrase();
           String value = input.getText().toString();
-          pendingExportPassphrase = value.isEmpty() ? null : value.toCharArray();
+          ensureSettingsViewModel().setPendingExportChoice(
+              !value.isEmpty(), value.isEmpty() ? null : value.toCharArray());
           exportLauncher.launch("grouping-messages-backup.db");
         })
         .setNegativeButton(R.string.cancel, null)
@@ -337,16 +348,24 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   }
 
   private void clearPendingExportPassphrase() {
-    if (pendingExportPassphrase != null) {
-      Arrays.fill(pendingExportPassphrase, '\0');
-      pendingExportPassphrase = null;
-    }
+    ensureSettingsViewModel().clearPendingExportChoice();
   }
 
   private void asyncExportDb(Uri uri) {
     Context appContext = requireContext().getApplicationContext();
-    char[] passphrase = pendingExportPassphrase;
-    pendingExportPassphrase = null;
+    char[] passphrase;
+    try {
+      passphrase = ensureSettingsViewModel().consumePendingExportPassphrase();
+    } catch (IllegalStateException lostPassphrase) {
+      // Chosen-encrypted export whose passphrase was lost: abort, never plaintext.
+      Log.e("GM/exportDb", Log.getStackTraceString(lostPassphrase));
+      AppExecutors.main(() -> {
+        if (isAdded()) {
+          Toast.makeText(appContext, R.string.export_db_failed, Toast.LENGTH_SHORT).show();
+        }
+      });
+      return;
+    }
     AppExecutors.disk(() -> {
       try (OutputStream out = appContext.getContentResolver().openOutputStream(uri)) {
         if (out == null) {

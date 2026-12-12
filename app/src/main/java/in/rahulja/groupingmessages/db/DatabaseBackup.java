@@ -14,6 +14,7 @@ import java.io.OutputStream;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.function.LongSupplier;
 
 /**
  * Exports and imports the application database file to/from external storage.
@@ -35,6 +36,19 @@ public final class DatabaseBackup {
   private static final String WAL_SUFFIX = "-wal";
   private static final String SHM_SUFFIX = "-shm";
   private static final String SQLITE_HEADER = "SQLite format 3\u0000";
+  private static final byte[] MAGIC_V1_BYTES = { 'G', 'M', 'B', 'K', '1' };
+  private static final byte[] MAGIC_V2_BYTES = { 'G', 'M', 'B', 'K', '2' };
+  private static final int PEEK_BYTES = 100;
+  private static final long BASE_IMPORT_BOUND_BYTES = 16L * 1024 * 1024;
+
+  /** Test seam: overrides usable-space reporting during counted import copy. */
+  static volatile LongSupplier usableSpaceProbe;
+
+  private enum ImportKind {
+    PLAIN,
+    LEGACY_ENCRYPTED,
+    V2_ENCRYPTED
+  }
 
   private DatabaseBackup() {
   }
@@ -52,25 +66,19 @@ public final class DatabaseBackup {
       throw new IOException("Backup file missing: " + backupDB.getAbsolutePath());
     }
 
-    synchronized (AppDatabase.class) {
+    File currentDB = context.getDatabasePath(DatabaseContract.DATABASE_NAME);
+    File tmp = importContainerTmp(currentDB);
+    try {
       verifySqliteHeader(backupDB);
-      AppDatabase.close(context);
-
-      try {
-        File currentDB = context.getDatabasePath(DatabaseContract.DATABASE_NAME);
-        deleteIfExists(sidecar(currentDB, WAL_SUFFIX));
-        deleteIfExists(sidecar(currentDB, SHM_SUFFIX));
-
-        copyFile(backupDB, tmpOf(currentDB));
-        validateBackup(tmpOf(currentDB));
-        rename(tmpOf(currentDB), currentDB);
-      } catch (IOException e) {
-        deleteIfExists(tmpOf(context.getDatabasePath(DatabaseContract.DATABASE_NAME)));
-        Log.e(TAG, "import failed: " + e);
-        throw e;
-      }
+      copyFile(backupDB, tmp);
+      validateBackup(tmp);
+      installCandidate(context, tmp, currentDB);
+    } catch (IOException e) {
+      Log.e(TAG, "import failed: " + e);
+      throw e;
+    } finally {
+      cleanupImportTemps(tmp, importPlainTmp(currentDB));
     }
-    // Live database reopens lazily via AppDatabase.get().
   }
 
   /**
@@ -137,51 +145,298 @@ public final class DatabaseBackup {
   public static void importFrom(Context context, InputStream in, char[] passphrase)
       throws IOException {
     File currentDB = context.getDatabasePath(DatabaseContract.DATABASE_NAME);
-    File container = tmpOf(currentDB);
-    File plain = new File(currentDB.getParentFile(), currentDB.getName() + TMP_SUFFIX + ".plain");
+    File container = importContainerTmp(currentDB);
+    File plain = importPlainTmp(currentDB);
     try {
-      try (FileOutputStream out = new FileOutputStream(container)) {
-        byte[] buffer = new byte[8192];
-        int read;
-        while ((read = in.read(buffer)) != -1) {
-          out.write(buffer, 0, read);
-        }
-        out.flush();
+      long liveBytes = currentDB.isFile() ? currentDB.length() : 0L;
+      File usableDir = currentDB.getParentFile();
+      // Free-space snapshot at copy start, immobile for the whole copy: the
+      // copy may never eat into the last 10% of space free at snapshot time.
+      long freeAtStart = usableSpace(usableDir);
+      long freeThreshold = freeAtStart - freeAtStart / 10;
+
+      // Peek first: classify the candidate and (for plaintext) validate the
+      // SQLite header fields before any bulk copy happens.
+      byte[] peek = new byte[PEEK_BYTES];
+      int peekCount = readUpTo(in, peek);
+      ImportKind kind;
+      long declaredBytes;
+      long boundBytes;
+      if (startsWith(peek, peekCount, MAGIC_V2_BYTES)) {
+        kind = ImportKind.V2_ENCRYPTED;
+        declaredBytes = peekCount >= 17 ? readBe64(peek, 9) : -1L;
+        boundBytes = Math.max(4 * liveBytes + BASE_IMPORT_BOUND_BYTES,
+            Math.max(declaredBytes, 0L));
+      } else if (startsWith(peek, peekCount, MAGIC_V1_BYTES)) {
+        // Legacy container carries no declared length: free-space bound only.
+        kind = ImportKind.LEGACY_ENCRYPTED;
+        declaredBytes = -1L;
+        boundBytes = -1L;
+      } else {
+        kind = ImportKind.PLAIN;
+        declaredBytes = parsePlaintextPeek(peek, peekCount, "Invalid plaintext backup header");
+        boundBytes = Math.max(4 * liveBytes + BASE_IMPORT_BOUND_BYTES, declaredBytes);
       }
 
-      File databaseToInstall = container;
-      boolean encrypted;
-      try (FileInputStream header = new FileInputStream(container)) {
-        encrypted = BackupCrypto.isEncrypted(header);
-      }
-      if (encrypted) {
+      long counted = countedCopy(in, container, peek, peekCount,
+          boundBytes, freeThreshold, usableDir);
+
+      File databaseToInstall;
+      if (kind == ImportKind.PLAIN) {
+        if (counted != declaredBytes) {
+          throw new IOException("Plaintext backup truncated or corrupt: header declares "
+              + declaredBytes + " bytes but got " + counted);
+        }
+        databaseToInstall = container;
+      } else {
+        // Length-before-password classification for v-next containers.
+        if (kind == ImportKind.V2_ENCRYPTED) {
+          if (declaredBytes < 0) {
+            throw new BackupCrypto.TruncatedBackupException(
+                "Encrypted backup is truncated: header incomplete");
+          }
+          long actualBytes = container.length();
+          if (actualBytes < declaredBytes) {
+            throw new BackupCrypto.TruncatedBackupException(
+                "Encrypted backup is truncated: expected " + declaredBytes
+                    + " bytes but got " + actualBytes);
+          }
+          if (actualBytes > declaredBytes) {
+            throw new IOException("Encrypted backup corrupt: length mismatch (expected "
+                + declaredBytes + ", got " + actualBytes + ")");
+          }
+        }
         if (passphrase == null || passphrase.length == 0) {
           throw new IOException("This backup is encrypted; a passphrase is required");
         }
         try (FileInputStream encryptedIn = new FileInputStream(container);
             FileOutputStream decrypted = new FileOutputStream(plain)) {
           BackupCrypto.decrypt(encryptedIn, decrypted, passphrase);
+        } catch (BackupCrypto.TruncatedBackupException e) {
+          throw e;
         } catch (GeneralSecurityException e) {
-          throw new IOException("Wrong passphrase or corrupt encrypted backup", e);
+          throw new IOException(kind == ImportKind.V2_ENCRYPTED
+              ? "Wrong passphrase or corrupt encrypted backup"
+              : "Wrong passphrase or truncated or corrupt encrypted backup", e);
         }
+        verifyPlaintextPeekFile(plain);
         databaseToInstall = plain;
       }
 
       validateBackup(databaseToInstall);
-
-      synchronized (AppDatabase.class) {
-        AppDatabase.close(context);
-        deleteIfExists(sidecar(currentDB, WAL_SUFFIX));
-        deleteIfExists(sidecar(currentDB, SHM_SUFFIX));
-        rename(databaseToInstall, currentDB);
-      }
-      deleteIfExists(container);
+      installCandidate(context, databaseToInstall, currentDB);
     } catch (IOException e) {
-      deleteIfExists(container);
-      deleteIfExists(plain);
       Log.e(TAG, "import failed: " + e);
       throw e;
+    } finally {
+      // Quiet on every path (IOException or RuntimeException): cleanup after a
+      // successful rename must never turn success into a reported failure.
+      cleanupImportTemps(container, plain);
     }
+  }
+
+  static File importContainerTmp(File liveDb) {
+    return new File(liveDb.getPath() + ".import.tmp");
+  }
+
+  static File importPlainTmp(File liveDb) {
+    return new File(liveDb.getPath() + ".import.plain.tmp");
+  }
+
+  /** Startup sweep of orphaned import temps left by a killed predecessor. */
+  public static void sweepImportOrphans(Context context) {
+    try {
+      File liveDb = context.getDatabasePath(DatabaseContract.DATABASE_NAME);
+      cleanupImportTemps(importContainerTmp(liveDb), importPlainTmp(liveDb));
+    } catch (RuntimeException e) {
+      Log.e(TAG, "import orphan sweep failed: " + e);
+    }
+  }
+
+  /**
+   * Deletes import temp files (and their sidecars) without ever throwing, so a
+   * cleanup failure after a successful rename cannot mask the install result.
+   */
+  static void cleanupImportTemps(File container, File plain) {
+    deleteQuietly(container);
+    deleteQuietly(plain);
+    if (container != null) {
+      deleteQuietly(sidecar(container, WAL_SUFFIX));
+      deleteQuietly(sidecar(container, SHM_SUFFIX));
+    }
+    if (plain != null) {
+      deleteQuietly(sidecar(plain, WAL_SUFFIX));
+      deleteQuietly(sidecar(plain, SHM_SUFFIX));
+    }
+  }
+
+  private static void deleteQuietly(File file) {
+    try {
+      if (file != null && file.exists() && !file.delete()) {
+        Log.e(TAG, "Could not delete " + file.getAbsolutePath());
+      }
+    } catch (RuntimeException e) {
+      Log.e(TAG, "Could not delete " + file);
+    }
+  }
+
+  private static long usableSpace(File dir) {
+    LongSupplier probe = usableSpaceProbe;
+    if (probe != null) {
+      return probe.getAsLong();
+    }
+    return dir == null ? 0L : dir.getUsableSpace();
+  }
+
+  private static int readUpTo(InputStream in, byte[] buffer) throws IOException {
+    int offset = 0;
+    while (offset < buffer.length) {
+      int read = in.read(buffer, offset, buffer.length - offset);
+      if (read < 0) {
+        break;
+      }
+      offset += read;
+    }
+    return offset;
+  }
+
+  private static boolean startsWith(byte[] bytes, int count, byte[] prefix) {
+    if (count < prefix.length) {
+      return false;
+    }
+    for (int i = 0; i < prefix.length; i++) {
+      if (bytes[i] != prefix[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static long readBe64(byte[] bytes, int offset) {
+    long value = 0;
+    for (int i = 0; i < 8; i++) {
+      value = (value << 8) | (bytes[offset + i] & 0xFFL);
+    }
+    return value;
+  }
+
+  /**
+   * Validates the first 100 bytes of a plaintext SQLite candidate and returns
+   * the declared file size: pageSize (BE u16 @16, 1 means 65536) times
+   * pageCount (BE u32 @28). Invalid magic, page size, or page count aborts.
+   */
+  private static long parsePlaintextPeek(byte[] peek, int count, String errorPrefix)
+      throws IOException {
+    if (count < PEEK_BYTES) {
+      throw new IOException(errorPrefix + ": only " + count + " bytes available");
+    }
+    if (!SQLITE_HEADER.equals(new String(peek, 0, 16, StandardCharsets.UTF_8))) {
+      throw new IOException(errorPrefix + ": not a SQLite database");
+    }
+    int rawPageSize = ((peek[16] & 0xFF) << 8) | (peek[17] & 0xFF);
+    long pageSize = rawPageSize == 1 ? 65536L : rawPageSize;
+    if (pageSize < 512 || pageSize > 65536 || (pageSize & (pageSize - 1)) != 0) {
+      throw new IOException(errorPrefix + ": invalid page size " + rawPageSize);
+    }
+    long pageCount = ((peek[28] & 0xFFL) << 24) | ((peek[29] & 0xFFL) << 16)
+        | ((peek[30] & 0xFFL) << 8) | (peek[31] & 0xFFL);
+    if (pageCount == 0) {
+      throw new IOException(errorPrefix + ": zero page count");
+    }
+    return pageSize * pageCount;
+  }
+
+  /** Post-decrypt scratch gate: decrypted plaintext must pass the header peek. */
+  private static void verifyPlaintextPeekFile(File file) throws IOException {
+    byte[] peek = new byte[PEEK_BYTES];
+    int count;
+    try (FileInputStream in = new FileInputStream(file)) {
+      count = readUpTo(in, peek);
+    }
+    parsePlaintextPeek(peek, count, "Decrypted backup header mismatch");
+  }
+
+  /**
+   * Copies {@code in} to {@code dest} (after the already-read {@code prefix}),
+   * counting bytes and aborting mid-copy when the size bound is exceeded or
+   * usable space drops below the snapshot threshold.
+   */
+  private static long countedCopy(InputStream in, File dest, byte[] prefix, int prefixCount,
+      long boundBytes, long freeThresholdBytes, File usableDir) throws IOException {
+    long total = 0;
+    try (FileOutputStream out = new FileOutputStream(dest)) {
+      if (prefixCount > 0) {
+        out.write(prefix, 0, prefixCount);
+        total += prefixCount;
+        checkCopyLimits(total, boundBytes, freeThresholdBytes, usableDir);
+      }
+      byte[] buffer = new byte[8192];
+      int read;
+      while ((read = in.read(buffer)) != -1) {
+        out.write(buffer, 0, read);
+        total += read;
+        checkCopyLimits(total, boundBytes, freeThresholdBytes, usableDir);
+      }
+      out.flush();
+      out.getFD().sync();
+    }
+    return total;
+  }
+
+  private static void checkCopyLimits(long total, long boundBytes,
+      long freeThresholdBytes, File usableDir) throws IOException {
+    if (boundBytes >= 0 && total > boundBytes) {
+      throw new IOException("Backup exceeds maximum allowed size: "
+          + total + " bytes > " + boundBytes + " bytes");
+    }
+    if (usableSpace(usableDir) < freeThresholdBytes) {
+      throw new IOException("Insufficient free space for backup import");
+    }
+  }
+
+  /**
+   * Runs {@code PRAGMA wal_checkpoint(TRUNCATE)} on the candidate file. A busy
+   * or incomplete checkpoint aborts the install before the live DB is touched.
+   */
+  static void checkpointCandidate(File candidate) throws IOException {
+    try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
+        candidate.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+      try (Cursor cursor = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null)) {
+        if (!cursor.moveToFirst()) {
+          return;
+        }
+        int busy = cursor.getInt(0);
+        long logFrames = cursor.getColumnCount() > 1 ? cursor.getLong(1) : 0L;
+        long checkpointed = cursor.getColumnCount() > 2 ? cursor.getLong(2) : logFrames;
+        if (busy != 0 || checkpointed < logFrames) {
+          throw new IOException("Backup wal_checkpoint busy/incomplete (busy=" + busy
+              + ", checkpointed=" + checkpointed + "/" + logFrames
+              + "); live database untouched, retry");
+        }
+      }
+    } catch (android.database.sqlite.SQLiteDatabaseLockedException e) {
+      throw new IOException("Backup wal_checkpoint busy (database is locked); "
+          + "live database untouched, retry", e);
+    } catch (android.database.sqlite.SQLiteException e) {
+      throw new IOException("Backup wal_checkpoint failed", e);
+    }
+  }
+
+  /**
+   * Installs a validated candidate: checkpoint it, close the live DB, drop
+   * live WAL/SHM sidecars, atomically rename the sibling over the live file,
+   * then reopen (the helper seed in onOpen runs only after install).
+   */
+  private static void installCandidate(Context context, File candidate, File liveDb)
+      throws IOException {
+    checkpointCandidate(candidate);
+    synchronized (AppDatabase.class) {
+      AppDatabase.close(context);
+      deleteIfExists(sidecar(liveDb, WAL_SUFFIX));
+      deleteIfExists(sidecar(liveDb, SHM_SUFFIX));
+      rename(candidate, liveDb);
+    }
+    AppDatabase.get(context);
   }
 
   private static void checkpoint(SQLiteDatabase db) {

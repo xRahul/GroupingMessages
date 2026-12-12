@@ -6,6 +6,8 @@ import in.rahulja.groupingmessages.DatabaseHelper;
 
 public final class AppDatabase {
 
+  private static boolean importOrphanSweepDone;
+
   private AppDatabase() {
   }
 
@@ -18,6 +20,12 @@ public final class AppDatabase {
    * call here reopen the database.
    */
   public static synchronized SQLiteDatabase get(Context ctx) {
+    if (!importOrphanSweepDone) {
+      // Once per process, at first open: clear orphan import temps a killed
+      // predecessor may have left beside the live database file.
+      importOrphanSweepDone = true;
+      DatabaseBackup.sweepImportOrphans(ctx);
+    }
     return DatabaseHelper.getInstance(ctx).getWritableDatabase();
   }
 

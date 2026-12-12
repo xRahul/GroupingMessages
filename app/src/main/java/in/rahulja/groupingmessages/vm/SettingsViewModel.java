@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.SavedStateHandle;
 import androidx.preference.PreferenceManager;
 import in.rahulja.groupingmessages.BuildConfig;
 import in.rahulja.groupingmessages.R;
@@ -32,11 +33,77 @@ public class SettingsViewModel extends AndroidViewModel {
   public static final int READ_TIMEOUT_MS = 5000;
   private static final String RELEASE_HOST = "github.com";
 
+  private static final String KEY_PENDING_EXPORT_CHOICE = "pending_export_choice";
+  private static final String KEY_PENDING_EXPORT_ENCRYPTED = "pending_export_encrypted";
+  private static final String KEY_PENDING_EXPORT_PASSPHRASE = "pending_export_passphrase";
+
   private final MutableLiveData<VersionState> versionState = new MutableLiveData<>();
+  private final SavedStateHandle savedStateHandle;
   private String latestVersionUrl;
 
   public SettingsViewModel(@NonNull Application application) {
+    this(application, new SavedStateHandle());
+  }
+
+  public SettingsViewModel(@NonNull Application application,
+      @NonNull SavedStateHandle savedStateHandle) {
     super(application);
+    this.savedStateHandle = savedStateHandle;
+  }
+
+  /**
+   * Records the user's export encryption choice (and passphrase when encrypted)
+   * in saved state, so it survives rotation/process death during the SAF picker.
+   */
+  public void setPendingExportChoice(boolean encrypted, char[] passphrase) {
+    savedStateHandle.set(KEY_PENDING_EXPORT_CHOICE, Boolean.TRUE);
+    savedStateHandle.set(KEY_PENDING_EXPORT_ENCRYPTED, encrypted);
+    if (passphrase != null && passphrase.length > 0) {
+      savedStateHandle.set(KEY_PENDING_EXPORT_PASSPHRASE, new String(passphrase));
+    } else {
+      savedStateHandle.remove(KEY_PENDING_EXPORT_PASSPHRASE);
+    }
+  }
+
+  public boolean hasPendingExportChoice() {
+    return Boolean.TRUE.equals(savedStateHandle.get(KEY_PENDING_EXPORT_CHOICE));
+  }
+
+  public boolean isPendingExportEncrypted() {
+    return hasPendingExportChoice()
+        && Boolean.TRUE.equals(savedStateHandle.get(KEY_PENDING_EXPORT_ENCRYPTED));
+  }
+
+  /** Pending export passphrase, or null when none was recorded (lost/plaintext). */
+  public char[] getPendingExportPassphrase() {
+    String passphrase = savedStateHandle.get(KEY_PENDING_EXPORT_PASSPHRASE);
+    return passphrase == null ? null : passphrase.toCharArray();
+  }
+
+  /**
+   * One-shot consumption of the pending choice when the picker returns. Returns
+   * the passphrase for an encrypted choice, null for a plaintext choice or no
+   * pending choice. An encrypted choice whose passphrase was lost throws
+   * {@link IllegalStateException} so callers abort instead of exporting plaintext.
+   */
+  public char[] consumePendingExportPassphrase() {
+    if (!hasPendingExportChoice()) {
+      return null;
+    }
+    boolean encrypted = isPendingExportEncrypted();
+    char[] passphrase = getPendingExportPassphrase();
+    clearPendingExportChoice();
+    if (encrypted && (passphrase == null || passphrase.length == 0)) {
+      throw new IllegalStateException(
+          "Encrypted export passphrase was lost; refusing plaintext export");
+    }
+    return passphrase;
+  }
+
+  public void clearPendingExportChoice() {
+    savedStateHandle.remove(KEY_PENDING_EXPORT_CHOICE);
+    savedStateHandle.remove(KEY_PENDING_EXPORT_ENCRYPTED);
+    savedStateHandle.remove(KEY_PENDING_EXPORT_PASSPHRASE);
   }
 
   public LiveData<VersionState> getVersionState() {
