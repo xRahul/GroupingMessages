@@ -326,6 +326,32 @@ public class CategoriesViewModelTest {
     assertTrue(viewModel.getError().getValue().contains("revoked"));
   }
 
+  // I5 preservation: streamed sync over a multi-batch window stores every
+  // row once, advances the watermark, and dedupes the overlap re-scan.
+  @Test
+  public void syncLatestSmsStreamsLargeWindowAndDedupesOnResync() throws InterruptedException {
+    ExternalContentBridgeTest.MockSmsProvider provider =
+        new ExternalContentBridgeTest.MockSmsProvider();
+    ShadowContentResolver.registerProviderInternal("sms", provider);
+    long date = 1700000000000L;
+    for (long id = 1; id <= 1200; id++) {
+      provider.addRow(id, date, "body-" + id);
+    }
+
+    viewModel.syncLatestSms();
+    runPendingWorkToCompletion();
+
+    assertEquals(Long.valueOf(1200L), viewModel.getNewlyAddedSmsCount().getValue());
+    assertEquals(1200, SmsDao.getAll(ctx).size());
+    assertEquals(String.valueOf(date), ConfigDao.getValue(ctx, "lastSmsTime"));
+
+    viewModel.syncLatestSms();
+    runPendingWorkToCompletion();
+
+    assertEquals(Long.valueOf(0L), viewModel.getNewlyAddedSmsCount().getValue());
+    assertEquals(1200, SmsDao.getAll(ctx).size());
+  }
+
   @Test
   public void deleteUnknownCategoryIsIgnored() throws InterruptedException {
     viewModel.deleteCategory(1L);

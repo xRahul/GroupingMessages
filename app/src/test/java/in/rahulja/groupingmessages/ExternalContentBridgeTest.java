@@ -253,6 +253,35 @@ public class ExternalContentBridgeTest {
             result.get(0).get(DatabaseContract.Sms.KEY_SENDER_TYPE));
     }
 
+    // I5 memory shape: batches must be delivered to the consumer inside the
+    // fetch loop (first callback after exactly one provider query), never
+    // accumulated into one whole-inbox list before delivery.
+    @Test
+    public void testFetchLatestSmsInBatches_StreamsBatchesBeforeFetchingAll() {
+        MockSmsProvider provider = registerSmsProvider();
+        long date = 1700000000000L;
+        for (long id = 1; id <= 1200; id++) {
+            provider.addRow(id, date, "body-" + id);
+        }
+        java.util.List<Integer> batchSizes = new ArrayList<>();
+        int[] queriesAtFirstCallback = {-1};
+        int[] totalDelivered = {0};
+
+        Context context = RuntimeEnvironment.getApplication();
+        ExternalContentBridge.fetchLatestSmsInBatches(context, batch -> {
+            if (queriesAtFirstCallback[0] < 0) {
+                queriesAtFirstCallback[0] = provider.queryCount;
+            }
+            batchSizes.add(batch.size());
+            totalDelivered[0] += batch.size();
+        });
+
+        assertEquals(java.util.Arrays.asList(500, 500, 200), batchSizes);
+        assertEquals(1200, totalDelivered[0]);
+        assertEquals("first batch must be delivered after the first provider query, "
+            + "before the remaining windows are fetched", 1, queriesAtFirstCallback[0]);
+    }
+
     // Regression guard: contacts permission revoked at query time degrades to
     // empty display names, never a crash (S2 graceful path).
     @Test

@@ -325,20 +325,59 @@ public final class SmsDao {
     return smsList;
   }
 
+  /** Per-batch inbox store outcome: stored count plus carried watermark state. */
+  public static final class InboxStoreResult {
+    public final long storedCount;
+    public final long watermarkMs;
+    public final boolean watermarkFrozen;
+
+    InboxStoreResult(long storedCount, long watermarkMs, boolean watermarkFrozen) {
+      this.storedCount = storedCount;
+      this.watermarkMs = watermarkMs;
+      this.watermarkFrozen = watermarkFrozen;
+    }
+  }
+
+  /** Current persisted inbox watermark (lastSmsTime), 0 when never synced. */
+  public static long getInboxWatermark(Context context) {
+    return ConfigDao.getLong(context, LAST_SMS_TIME_CONFIG, 0L);
+  }
+
+  /** Persists the inbox watermark if it advanced past the stored value. */
+  public static void persistInboxWatermark(Context context, long watermarkMs) {
+    if (watermarkMs != getInboxWatermark(context)) {
+      ConfigDao.put(context, LAST_SMS_TIME_CONFIG, String.valueOf(watermarkMs));
+    }
+  }
+
   public static long storeTrainedInboxSms(Context context,
       List<Map<String, String>> trainedInboxSms) {
+    InboxStoreResult result = storeTrainedInboxSmsBatch(
+        context, trainedInboxSms, getInboxWatermark(context), false);
+    persistInboxWatermark(context, result.watermarkMs);
+    return result.storedCount;
+  }
 
-    long lastSmsTime = ConfigDao.getLong(context, LAST_SMS_TIME_CONFIG, 0L);
-    Log.i(GM_STORE_TRAINED_INBOX_SMS, "before lastSmsTime: " + lastSmsTime);
+  /**
+   * Stores one inbox batch in a single transaction without persisting the
+   * watermark: the caller carries {@code watermarkMs}/{@code watermarkFrozen}
+   * across batches and persists once at sync end via
+   * {@link #persistInboxWatermark}. This preserves the whole-list semantics
+   * (watermark advances only over the contiguously succeeded prefix, frozen
+   * after the first failure) while the sync loop streams bounded batches.
+   */
+  public static InboxStoreResult storeTrainedInboxSmsBatch(Context context,
+      List<Map<String, String>> trainedInboxSms, long watermarkMs,
+      boolean watermarkFrozen) {
 
     long numSmsStored = 0;
     long numSmsDuplicate = 0;
     long numSmsError = 0;
-    long tempLastSmsTime = lastSmsTime;
+    long tempLastSmsTime = watermarkMs;
     // Watermark may only advance over the contiguously succeeded prefix:
     // after the first failure it stays put so the failed row (and the whole
     // boundary window) is re-fetched and retried on the next sync.
-    boolean watermarkFrozen = false;
+    boolean frozen = watermarkFrozen;
 
     SQLiteDatabase localDb = AppDatabase.get(context);
     localDb.beginTransaction();
@@ -352,7 +391,7 @@ public final class SmsDao {
           insertResult = insertInTransaction(localDb, trainedSmsMap);
         } catch (Exception e) {
           numSmsError += 1;
-          watermarkFrozen = true;
+          frozen = true;
           // Never log the row: it contains the sender address and message body.
           Log.e("GM/insertSms", "Some error occured while inserting sms", e);
           continue;
@@ -360,17 +399,17 @@ public final class SmsDao {
 
         if (insertResult >= 0) {
           numSmsStored += 1;
-          if (!watermarkFrozen) {
+          if (!frozen) {
             tempLastSmsTime = Math.max(tempLastSmsTime, longDate);
           }
         } else if (insertResult == INSERT_DUPLICATE) {
           numSmsDuplicate += 1;
-          if (!watermarkFrozen) {
+          if (!frozen) {
             tempLastSmsTime = Math.max(tempLastSmsTime, longDate);
           }
         } else {
           numSmsError += 1;
-          watermarkFrozen = true;
+          frozen = true;
           // Never log the row: it contains the sender address and message body.
           Log.e("GM/insertSms", "Insert failed with result " + insertResult);
         }
@@ -380,11 +419,6 @@ public final class SmsDao {
       localDb.endTransaction();
     }
 
-    if (tempLastSmsTime != lastSmsTime) {
-      ConfigDao.put(context, LAST_SMS_TIME_CONFIG, String.valueOf(tempLastSmsTime));
-    }
-
-    Log.i(GM_STORE_TRAINED_INBOX_SMS, "after lastSmsTime: " + tempLastSmsTime);
     Log.i(GM_STORE_TRAINED_INBOX_SMS, "Number of sms inserted successfully: " + numSmsStored);
     Log.i(GM_STORE_TRAINED_INBOX_SMS, "Number of duplicate sms skipped: " + numSmsDuplicate);
 
@@ -392,7 +426,7 @@ public final class SmsDao {
       Log.e(GM_STORE_TRAINED_INBOX_SMS, "Number of sms failed to insert: " + numSmsError);
     }
 
-    return numSmsStored;
+    return new InboxStoreResult(numSmsStored, tempLastSmsTime, frozen);
   }
 
   /** Updated rows plus rows skipped because their id no longer exists. */

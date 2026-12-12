@@ -92,18 +92,27 @@ public class CategoriesViewModel extends AndroidViewModel {
 
     Application application = getApplication();
     AppExecutors.disk(() -> {
-      List<Map<String, String>> trainedLatestSmsFromInbox = TrainSms.getTrainedListOfSms(
-          application,
-          ExternalContentBridge.getLatestSmsFromInbox(application),
-          SmsDao.getSelfTrained(application)
-      );
-
-      addSenderTypeToListOfSms(trainedLatestSmsFromInbox);
-
-      long numRowsAddedToSms = SmsDao.storeTrainedInboxSms(
-          application,
-          trainedLatestSmsFromInbox
-      );
+      // Streamed sync (I5): each inbox batch is trained against the same
+      // self-trained snapshot and stored before the next window is fetched,
+      // so memory stays bounded by one batch. The watermark freeze state is
+      // carried across batches and persisted once, preserving the
+      // whole-list contiguous-prefix watermark semantics.
+      final List<Map<String, String>> selfTrained = SmsDao.getSelfTrained(application);
+      final long[] watermarkMs = { SmsDao.getInboxWatermark(application) };
+      final boolean[] watermarkFrozen = { false };
+      final long[] numRowsAdded = { 0L };
+      ExternalContentBridge.fetchLatestSmsInBatches(application, batch -> {
+        List<Map<String, String>> trainedBatch = TrainSms.getTrainedListOfSms(
+            application, batch, selfTrained);
+        addSenderTypeToListOfSms(trainedBatch);
+        SmsDao.InboxStoreResult result = SmsDao.storeTrainedInboxSmsBatch(
+            application, trainedBatch, watermarkMs[0], watermarkFrozen[0]);
+        watermarkMs[0] = result.watermarkMs;
+        watermarkFrozen[0] = result.watermarkFrozen;
+        numRowsAdded[0] += result.storedCount;
+      });
+      SmsDao.persistInboxWatermark(application, watermarkMs[0]);
+      long numRowsAddedToSms = numRowsAdded[0];
 
       AppExecutors.main(() -> {
         newlyAddedSmsCount.setValue(numRowsAddedToSms);

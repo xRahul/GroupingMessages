@@ -796,6 +796,30 @@ public class DaoTest {
     }
   }
 
+  // I5: per-batch store must carry the watermark freeze across batches so a
+  // failure in batch 1 still blocks watermark advancement over later batches
+  // (whole-list contiguous-prefix semantics preserved while streaming).
+  @Test
+  public void inboxBatchStoreWatermarkStaysFrozenAcrossBatchesAfterFailure() {
+    Map<String, String> good1 = smsMap(1000L, "good one", 1L, 0L, 0.0d);
+    Map<String, String> bad = smsMap(2000L, "bad category", 999L, 0L, 0.0d);
+    SmsDao.InboxStoreResult first = SmsDao.storeTrainedInboxSmsBatch(
+        ctx, Arrays.asList(good1, bad), 0L, false);
+    assertEquals(1, first.storedCount);
+    assertEquals(1000L, first.watermarkMs);
+    assertTrue(first.watermarkFrozen);
+
+    Map<String, String> good2 = smsMap(3000L, "good two", 1L, 0L, 0.0d);
+    SmsDao.InboxStoreResult second = SmsDao.storeTrainedInboxSmsBatch(
+        ctx, Collections.singletonList(good2), first.watermarkMs, first.watermarkFrozen);
+    assertEquals(1, second.storedCount);
+    assertEquals("watermark must not advance past the failed row in an earlier batch",
+        1000L, second.watermarkMs);
+
+    SmsDao.persistInboxWatermark(ctx, second.watermarkMs);
+    assertEquals("1000", ConfigDao.getValue(ctx, "lastSmsTime"));
+  }
+
   @Test
   public void restoreSmsReinsertReportsActualInsertedCount() {
     Map<String, String> snapshot = smsMap(2000L, "reinsert body", 1L, 0L, 0.0d);
