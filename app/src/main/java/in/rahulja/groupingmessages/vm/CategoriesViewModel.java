@@ -127,7 +127,8 @@ public class CategoriesViewModel extends AndroidViewModel {
       int senderType = DatabaseContract.Sms.SENDER_CONTACT;
       if ("0".equals(String.valueOf(tempSms.get(DatabaseContract.Sms.KEY_PERSON)))) {
         senderType = DatabaseContract.Sms.SENDER_COMPANY;
-        if (fromString.matches(".*[0-9]{10}.*") && !fromString.matches(".*[a-zA-Z]+.*")) {
+        if (fromString != null && fromString.matches(".*[0-9]{10}.*")
+            && !fromString.matches(".*[a-zA-Z]+.*")) {
           senderType = DatabaseContract.Sms.SENDER_NUMBER;
         }
       }

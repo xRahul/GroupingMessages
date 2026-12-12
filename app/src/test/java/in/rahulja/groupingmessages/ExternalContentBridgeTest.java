@@ -7,11 +7,8 @@ import android.content.ContentProvider;
 import in.rahulja.groupingmessages.db.AppDatabase;
 import in.rahulja.groupingmessages.db.ConfigDao;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.Before;
 import android.content.ContentValues;
 import android.content.Context;
@@ -67,23 +64,52 @@ public class ExternalContentBridgeTest {
         @Override public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) { return 0; }
     }
 
+    // SQLite-backed provider (I7): selection/sort/LIMIT run as real SQL with
+    // bound args, so dropping "_id asc" from the production sortOrder changes
+    // results. _id is a plain column (not INTEGER PRIMARY KEY) so table scans
+    // follow insertion order, making tie-breaking observable.
     public static class MockSmsProvider extends ContentProvider {
-        static class Row {
-            long id;
-            long date;
-            String body;
+        private android.database.sqlite.SQLiteDatabase db;
+        int queryCount = 0;
+        // Misbehaving-provider mode (I1): ignore selection, re-serve the same
+        // first window on every query.
+        boolean stickyWindow = false;
 
-            Row(long id, long date, String body) {
-                this.id = id;
-                this.date = date;
-                this.body = body;
+        private synchronized android.database.sqlite.SQLiteDatabase ensureDb() {
+            if (db == null) {
+                db = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(":memory:", null);
+                db.execSQL("CREATE TABLE " + DatabaseContract.Sms.TABLE_NAME + " ("
+                    + DatabaseContract.Sms._ID + " INTEGER, "
+                    + DatabaseContract.Sms.KEY_DATE + " INTEGER, "
+                    + DatabaseContract.Sms.KEY_PERSON + " INTEGER, "
+                    + DatabaseContract.Sms.KEY_READ + " INTEGER, "
+                    + DatabaseContract.Sms.KEY_SEEN + " INTEGER, "
+                    + DatabaseContract.Sms.KEY_SUBJECT + " TEXT, "
+                    + DatabaseContract.Sms.KEY_BODY + " TEXT, "
+                    + DatabaseContract.Sms.KEY_ADDRESS + " TEXT)");
             }
+            return db;
         }
 
-        final List<Row> rows = new ArrayList<>();
-
         void addRow(long id, long date, String body) {
-            rows.add(new Row(id, date, body));
+            addRow(id, date, body, "+15551234567");
+        }
+
+        void addRow(long id, long date, String body, String address) {
+            ContentValues values = new ContentValues();
+            values.put(DatabaseContract.Sms._ID, id);
+            values.put(DatabaseContract.Sms.KEY_DATE, date);
+            values.put(DatabaseContract.Sms.KEY_PERSON, 0L);
+            values.put(DatabaseContract.Sms.KEY_READ, 0L);
+            values.put(DatabaseContract.Sms.KEY_SEEN, 0L);
+            values.put(DatabaseContract.Sms.KEY_SUBJECT, "subject");
+            values.put(DatabaseContract.Sms.KEY_BODY, body);
+            if (address == null) {
+                values.putNull(DatabaseContract.Sms.KEY_ADDRESS);
+            } else {
+                values.put(DatabaseContract.Sms.KEY_ADDRESS, address);
+            }
+            ensureDb().insert(DatabaseContract.Sms.TABLE_NAME, null, values);
         }
 
         @Override
@@ -92,52 +118,11 @@ public class ExternalContentBridgeTest {
         @Override
         public Cursor query(Uri uri, String[] projection, String selection,
                 String[] selectionArgs, String sortOrder) {
-            List<Row> filtered = new ArrayList<>(rows);
-            if (selectionArgs != null && selectionArgs.length == 1) {
-                long from = Long.parseLong(selectionArgs[0]);
-                filtered.removeIf(r -> r.date < from);
-            } else if (selectionArgs != null && selectionArgs.length == 3) {
-                long afterDate = Long.parseLong(selectionArgs[0]);
-                long afterId = Long.parseLong(selectionArgs[2]);
-                filtered.removeIf(r -> !(r.date > afterDate
-                    || (r.date == afterDate && r.id > afterId)));
-            } else if (selection != null) {
-                Matcher m = Pattern.compile("date\\s*>=\\s*(\\d+)").matcher(selection);
-                if (m.find()) {
-                    long from = Long.parseLong(m.group(1));
-                    filtered.removeIf(r -> r.date < from);
-                }
-            }
-            filtered.sort(Comparator.comparingLong((Row r) -> r.date).thenComparingLong(r -> r.id));
-            int limit = Integer.MAX_VALUE;
-            if (sortOrder != null) {
-                Matcher lm = Pattern.compile("LIMIT\\s+(\\d+)").matcher(sortOrder);
-                if (lm.find()) {
-                    limit = Integer.parseInt(lm.group(1));
-                }
-            }
-            if (filtered.size() > limit) {
-                filtered = new ArrayList<>(filtered.subList(0, limit));
-            }
-            MatrixCursor cursor = new MatrixCursor(projection);
-            for (Row r : filtered) {
-                Object[] values = new Object[projection.length];
-                for (int i = 0; i < projection.length; i++) {
-                    switch (projection[i]) {
-                        case DatabaseContract.Sms._ID: values[i] = r.id; break;
-                        case DatabaseContract.Sms.KEY_DATE: values[i] = r.date; break;
-                        case DatabaseContract.Sms.KEY_PERSON: values[i] = 0L; break;
-                        case DatabaseContract.Sms.KEY_READ: values[i] = 0L; break;
-                        case DatabaseContract.Sms.KEY_SEEN: values[i] = 0L; break;
-                        case DatabaseContract.Sms.KEY_SUBJECT: values[i] = "subject"; break;
-                        case DatabaseContract.Sms.KEY_BODY: values[i] = r.body; break;
-                        case DatabaseContract.Sms.KEY_ADDRESS: values[i] = "+15551234567"; break;
-                        default: values[i] = null; break;
-                    }
-                }
-                cursor.addRow(values);
-            }
-            return cursor;
+            queryCount++;
+            return ensureDb().query(DatabaseContract.Sms.TABLE_NAME, projection,
+                stickyWindow ? null : selection,
+                stickyWindow ? null : selectionArgs,
+                null, null, sortOrder);
         }
 
         @Override public String getType(Uri uri) { return null; }
@@ -189,6 +174,61 @@ public class ExternalContentBridgeTest {
         }
         assertEquals(java.util.Arrays.asList("1", "2", "3"), ids);
         assertEquals(3, ExternalContentBridge.getLatestSmsFromInbox(context).size());
+    }
+
+    @Test
+    public void testGetLatestSmsFromInbox_ExactlyOneFullBatch() {
+        MockSmsProvider provider = registerSmsProvider();
+        long date = 1700000000000L;
+        for (long id = 1; id <= 500; id++) {
+            provider.addRow(id, date, "body-" + id);
+        }
+
+        Context context = RuntimeEnvironment.getApplication();
+        List<Map<String, String>> result = ExternalContentBridge.getLatestSmsFromInbox(context);
+
+        assertEquals(500, result.size());
+        assertEquals("1", result.get(0).get(DatabaseContract.Sms.KEY_PROVIDER_ID));
+        assertEquals("500", result.get(499).get(DatabaseContract.Sms.KEY_PROVIDER_ID));
+    }
+
+    // I7 fidelity: rows inserted in reverse _id order must still come back in
+    // _id-asc order across the batch boundary; dropping "_id asc" from the
+    // production sortOrder makes the date-only sort follow insertion order
+    // and this order assertion fails.
+    @Test
+    public void testGetLatestSmsFromInbox_SameDateRowsInIdOrderDespiteInsertOrder() {
+        MockSmsProvider provider = registerSmsProvider();
+        long date = 1700000000000L;
+        for (long id = 501; id >= 1; id--) {
+            provider.addRow(id, date, "body-" + id);
+        }
+
+        Context context = RuntimeEnvironment.getApplication();
+        List<Map<String, String>> result = ExternalContentBridge.getLatestSmsFromInbox(context);
+
+        assertEquals(501, result.size());
+        for (int i = 0; i < 501; i++) {
+            assertEquals(String.valueOf(i + 1L),
+                result.get(i).get(DatabaseContract.Sms.KEY_PROVIDER_ID));
+        }
+    }
+
+    @Test
+    public void testGetLatestSmsFromInbox_NullAddressRowSurvivesSyncPrep() {
+        MockSmsProvider provider = registerSmsProvider();
+        provider.addRow(1L, 1700000000000L, "no-address body", null);
+
+        Context context = RuntimeEnvironment.getApplication();
+        List<Map<String, String>> result = ExternalContentBridge.getLatestSmsFromInbox(context);
+
+        assertEquals(1, result.size());
+        assertEquals(null, result.get(0).get(DatabaseContract.Sms.KEY_ADDRESS));
+        // Sync prep must tolerate the null address instead of wedging on NPE.
+        in.rahulja.groupingmessages.vm.CategoriesViewModel
+            .addSenderTypeToListOfSms(result);
+        assertEquals(String.valueOf(DatabaseContract.Sms.SENDER_COMPANY),
+            result.get(0).get(DatabaseContract.Sms.KEY_SENDER_TYPE));
     }
 
     // Regression guard: contacts permission revoked at query time degrades to
