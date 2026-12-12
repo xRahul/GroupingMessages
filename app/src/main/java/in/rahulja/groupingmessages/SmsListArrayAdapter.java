@@ -1,7 +1,6 @@
 package in.rahulja.groupingmessages;
 
 import android.content.Context;
-import android.os.Handler;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import android.view.LayoutInflater;
@@ -10,7 +9,6 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,14 +21,8 @@ import java.util.Set;
     void onSmsRemoved(Sms sms);
   }
 
-  private static final int PENDING_REMOVAL_TIMEOUT = 3000; // 3sec
-  private static final String ZERO = "0";
-
   private final Context context;
   private final OnSmsRemovedListener onSmsRemovedListener;
-  private final Set<Long> itemsPendingRemoval = new HashSet<>();
-  private final Map<Long, Runnable> pendingRunnables = new HashMap<>();
-  private final Handler handler = new Handler(); // hanlder for running delayed runnables
 
   private Map<String, String> contactNamesByAddress = Collections.emptyMap();
   private Map<Long, String> categoryNamesById = Collections.emptyMap();
@@ -86,25 +78,14 @@ import java.util.Set;
 
     final Sms data = getItem(position);
 
-    if (itemsPendingRemoval.contains(data.getId())) {
-      holder.getRegularLayout().setVisibility(View.GONE);
-      holder.getSwipeLayout().setVisibility(View.VISIBLE);
-      holder.getUndo().setOnClickListener(new View.OnClickListener() {
-        @Override
-        public void onClick(View v) {
-          undoOpt(data);
-        }
-      });
-    } else {
-      holder.getRegularLayout().setVisibility(View.VISIBLE);
-      holder.getSwipeLayout().setVisibility(View.GONE);
-      holder.bindSms(data,
-          displayNameFor(data),
-          categoryNamesById.getOrDefault(data.getCategoryId(), ""),
-          suggestionTextFor(data),
-          selectionMode,
-          selectedIds.contains(data.getId()));
-    }
+    holder.getRegularLayout().setVisibility(View.VISIBLE);
+    holder.getSwipeLayout().setVisibility(View.GONE);
+    holder.bindSms(data,
+        displayNameFor(data),
+        categoryNamesById.getOrDefault(data.getCategoryId(), ""),
+        suggestionTextFor(data),
+        selectionMode,
+        selectedIds.contains(data.getId()));
   }
 
   void setSelection(Set<Long> ids) {
@@ -140,64 +121,28 @@ import java.util.Set;
     return sms.getAddress() != null ? sms.getAddress() : "";
   }
 
-  private void undoOpt(Sms smsItem) {
-    Runnable pendingRemovalRunnable = pendingRunnables.remove(smsItem.getId());
-    if (pendingRemovalRunnable != null) {
-      handler.removeCallbacks(pendingRemovalRunnable);
-    }
-    itemsPendingRemoval.remove(smsItem.getId());
-    // this will rebind the row in "normal" state
-    int position = positionOf(smsItem.getId());
-    if (position != RecyclerView.NO_POSITION) {
-      notifyItemChanged(position);
-    }
+  /** The single swipe-position guard shared by onSwiped and pendingRemoval. */
+  static boolean isValidPosition(int position, int itemCount) {
+    return position != RecyclerView.NO_POSITION && position >= 0 && position < itemCount;
   }
 
-  @Override
-  public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
-    handler.removeCallbacksAndMessages(null);
-    pendingRunnables.clear();
-    itemsPendingRemoval.clear();
-    super.onDetachedFromRecyclerView(recyclerView);
-  }
-
+  /**
+   * Forwards a swipe immediately to the durable batch delete/undo path in the
+   * ViewModel. Pending-removal deadline state lives in the ViewModel's saved
+   * state (snapshot + elapsed deadline), not in a Handler here; the row
+   * leaves the list when the refreshed list lands and undo is offered via
+   * Snackbar. Invalid positions (NO_POSITION or beyond count) are a no-op.
+   */
   public void pendingRemoval(int position) {
-
-    final Sms data = getItem(position);
-    if (!itemsPendingRemoval.contains(data.getId())) {
-      itemsPendingRemoval.add(data.getId());
-      // this will redraw row in "undo" state
-      notifyItemChanged(position);
-      // let's create, store and post a runnable to remove the data
-      Runnable pendingRemovalRunnable = new Runnable() {
-        @Override
-        public void run() {
-          remove(data);
-        }
-      };
-      handler.postDelayed(pendingRemovalRunnable, PENDING_REMOVAL_TIMEOUT);
-      pendingRunnables.put(data.getId(), pendingRemovalRunnable);
+    if (!isValidPosition(position, getItemCount())) {
+      return;
     }
-  }
-
-  private void remove(Sms data) {
-    itemsPendingRemoval.remove(data.getId());
-    pendingRunnables.remove(data.getId());
-    // the row disappears once the refreshed list lands via submitList
-    onSmsRemovedListener.onSmsRemoved(data);
+    onSmsRemovedListener.onSmsRemoved(getItem(position));
   }
 
   public boolean isPendingRemoval(int position) {
-    return itemsPendingRemoval.contains(getItem(position).getId());
-  }
-
-  private int positionOf(long smsId) {
-    List<Sms> currentList = getCurrentList();
-    for (int i = 0; i < currentList.size(); i++) {
-      if (currentList.get(i).getId() == smsId) {
-        return i;
-      }
-    }
-    return RecyclerView.NO_POSITION;
+    // Pending state now lives only in the ViewModel's durable snapshot;
+    // rows leave this adapter via the refreshed list, never via a timer.
+    return false;
   }
 }

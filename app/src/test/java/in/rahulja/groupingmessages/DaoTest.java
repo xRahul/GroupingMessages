@@ -581,4 +581,78 @@ public class DaoTest {
     assertEquals(1, CategoryDao.getAllOrderedByPipelineOrder(ctx).size());
     assertEquals("Unknown", CategoryDao.getById(ctx, 1L).getName());
   }
+
+  private Map<String, String> onlyRowWithProvider(String providerId) {
+    for (Map<String, String> row : SmsDao.getAll(ctx)) {
+      if (providerId.equals(row.get(DatabaseContract.Sms.KEY_PROVIDER_ID))) {
+        return row;
+      }
+    }
+    throw new IllegalStateException("no row with provider_id " + providerId);
+  }
+
+  @Test
+  public void restoreSmsProviderConflictMergesTrainedGroupAndReportsInsertedCount() {
+    seedCategory(50L);
+    seedCategory(51L);
+    Map<String, String> existing = smsMap(1000L, "existing body", 51L, 0L, 0.0d);
+    existing.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9101");
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(existing)));
+    Map<String, String> existingRow = onlyRowWithProvider("9101");
+    String existingId = existingRow.get(DatabaseContract.Sms._ID);
+
+    // Snapshot of a since-deleted self-trained row carrying the same provider_id:
+    // category 50 / score 1.0 must merge into the untrained existing row.
+    Map<String, String> snapshot = smsMap(1000L, "snapshot body", 50L, 424242L, 1.0d);
+    snapshot.put(DatabaseContract.Sms._ID, "424242");
+    snapshot.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9101");
+
+    int restored = SmsDao.restoreSms(ctx, Collections.singletonList(snapshot));
+
+    assertEquals(0, restored);
+    assertEquals(1, SmsDao.getAll(ctx).size());
+    Map<String, String> merged = onlyRowWithProvider("9101");
+    assertEquals(existingId, merged.get(DatabaseContract.Sms._ID));
+    assertEquals("50", merged.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+    assertEquals(existingId, merged.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    assertEquals("1.0", merged.get(DatabaseContract.Sms.KEY_SIM_SCORE));
+  }
+
+  @Test
+  public void restoreSmsProviderConflictKeepsExistingTrainedGroup() {
+    seedCategory(50L);
+    seedCategory(51L);
+    Map<String, String> existing = smsMap(1000L, "existing trained body", 51L, 0L, 0.0d);
+    existing.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9102");
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(existing)));
+    Map<String, String> existingRow = onlyRowWithProvider("9102");
+    existingRow.put(DatabaseContract.Sms.KEY_SIMILAR_TO, existingRow.get(DatabaseContract.Sms._ID));
+    existingRow.put(DatabaseContract.Sms.KEY_SIM_SCORE, "0.7");
+    SmsDao.updateSmsData(ctx, existingRow);
+    String existingId = existingRow.get(DatabaseContract.Sms._ID);
+
+    Map<String, String> snapshot = smsMap(1000L, "snapshot body", 50L, 424243L, 1.0d);
+    snapshot.put(DatabaseContract.Sms._ID, "424243");
+    snapshot.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9102");
+
+    int restored = SmsDao.restoreSms(ctx, Collections.singletonList(snapshot));
+
+    assertEquals(0, restored);
+    Map<String, String> kept = onlyRowWithProvider("9102");
+    assertEquals(existingId, kept.get(DatabaseContract.Sms._ID));
+    assertEquals("51", kept.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+    assertEquals(existingId, kept.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    assertEquals("0.7", kept.get(DatabaseContract.Sms.KEY_SIM_SCORE));
+  }
+
+  @Test
+  public void restoreSmsReinsertReportsActualInsertedCount() {
+    Map<String, String> snapshot = smsMap(2000L, "reinsert body", 1L, 0L, 0.0d);
+    snapshot.put(DatabaseContract.Sms._ID, "424244");
+    snapshot.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9103");
+
+    assertEquals(1, SmsDao.restoreSms(ctx, Collections.singletonList(snapshot)));
+    assertEquals(0, SmsDao.restoreSms(ctx, Collections.singletonList(snapshot)));
+    assertEquals(1, SmsDao.getAll(ctx).size());
+  }
 }

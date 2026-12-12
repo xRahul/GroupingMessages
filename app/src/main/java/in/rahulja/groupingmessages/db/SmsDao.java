@@ -68,7 +68,12 @@ public final class SmsDao {
   /**
    * Restores a snapshot taken before {@link #deleteSmsByIds}. Hidden
    * self-trained rows are made visible again; removed untrained rows are
-   * reinserted.
+   * reinserted. Returns the actual number of rows inserted or made visible:
+   * a row whose provider_id now belongs to a different existing row is not
+   * counted as inserted; instead the trained/model group (see
+   * {@link DatabaseContract.Sms#TRAINED_COLUMNS}) merges from the snapshot
+   * into that existing row when the existing row is untrained and the
+   * snapshot row is self-trained (Task 3 dedupe rule).
    */
   public static int restoreSms(Context context, List<Map<String, String>> rows) {
     if (rows == null || rows.isEmpty()) {
@@ -81,6 +86,14 @@ public final class SmsDao {
       for (Map<String, String> row : rows) {
         String id = row.get(DatabaseContract.Sms._ID);
         String similarTo = row.get(DatabaseContract.Sms.KEY_SIMILAR_TO);
+        String providerId = row.get(DatabaseContract.Sms.KEY_PROVIDER_ID);
+        if (providerId != null && !providerId.isEmpty()) {
+          long[] existing = findByProviderId(db, providerId);
+          if (existing != null && !String.valueOf(existing[0]).equals(id)) {
+            mergeTrainedGroupOnProviderConflict(db, existing, row);
+            continue;
+          }
+        }
         if (id != null && id.equals(similarTo)) {
           ContentValues values = new ContentValues();
           values.put(DatabaseContract.Sms.KEY_VISIBILITY,
@@ -99,6 +112,50 @@ public final class SmsDao {
       db.endTransaction();
     }
     return restored;
+  }
+
+  // Returns {_id, similar_to} of the row carrying providerId, or null.
+  private static long[] findByProviderId(SQLiteDatabase db, String providerId) {
+    try (Cursor cursor = db.query(
+        DatabaseContract.Sms.TABLE_NAME,
+        new String[] { DatabaseContract.Sms._ID, DatabaseContract.Sms.KEY_SIMILAR_TO },
+        DatabaseContract.Sms.KEY_PROVIDER_ID + EQUALS_QUESTION,
+        new String[] { providerId },
+        null,
+        null,
+        null)) {
+      if (cursor != null && cursor.moveToFirst()) {
+        return new long[] { cursor.getLong(0), cursor.getLong(1) };
+      }
+    }
+    return null;
+  }
+
+  private static boolean isSelfTrained(long id, long similarTo) {
+    return similarTo != 0 && similarTo == id;
+  }
+
+  // Task 3 merge rule: only an untrained existing row absorbs the snapshot's
+  // trained group; an already self-trained existing row keeps its own group.
+  private static void mergeTrainedGroupOnProviderConflict(SQLiteDatabase db, long[] existing,
+      Map<String, String> snapshotRow) {
+    long existingId = existing[0];
+    long snapshotId = Long.parseLong(snapshotRow.get(DatabaseContract.Sms._ID));
+    long snapshotSimilarTo = Long.parseLong(snapshotRow.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    if (isSelfTrained(existingId, existing[1]) || !isSelfTrained(snapshotId, snapshotSimilarTo)) {
+      return;
+    }
+    ContentValues values = new ContentValues();
+    values.put(DatabaseContract.Sms.KEY_CATEGORY_ID,
+        Long.parseLong(snapshotRow.get(DatabaseContract.Sms.KEY_CATEGORY_ID)));
+    values.put(DatabaseContract.Sms.KEY_SIMILAR_TO, existingId);
+    values.put(DatabaseContract.Sms.KEY_SIM_SCORE,
+        Double.parseDouble(snapshotRow.get(DatabaseContract.Sms.KEY_SIM_SCORE)));
+    db.update(
+        DatabaseContract.Sms.TABLE_NAME,
+        values,
+        DatabaseContract.Sms._ID + EQUALS_QUESTION,
+        new String[] { String.valueOf(existingId) });
   }
 
   public static Map<String, String> getById(Context context, long smsId) {

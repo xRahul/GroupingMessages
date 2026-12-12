@@ -70,6 +70,9 @@ public class SmsActivity extends AppCompatActivity {
   private ActionMode selectionActionMode;
   private SmsListArrayAdapter smsItemsAdapter;
   private SmsListViewModel smsListViewModel;
+  private boolean applyingRestoredQuery;
+  private int pendingScrollPosition = RecyclerView.NO_POSITION;
+  private int pendingScrollOffset;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -112,7 +115,54 @@ public class SmsActivity extends AppCompatActivity {
     setSwipeForRecyclerView();
 
     smsListViewModel = new ViewModelProvider(this).get(SmsListViewModel.class);
+    restoreSavedUiState();
     smsListViewModel.getSms(categoryId).observe(this, this::onSmsLoaded);
+    smsListViewModel.getPendingUndo().observe(this, this::showPendingUndoDelete);
+    smsListViewModel.getError().observe(this, message -> {
+      if (message != null) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        smsListViewModel.consumeError();
+      }
+    });
+  }
+
+  // Selection/query/scroll/mode survive rotation and process death via the
+  // ViewModel's SavedStateHandle; the pending undo snapshot is re-offered by
+  // the sticky pendingUndo LiveData on rebind.
+  private void restoreSavedUiState() {
+    Boolean savedReviewMode = smsListViewModel.getSavedReviewMode();
+    if (savedReviewMode != null) {
+      reviewMode = savedReviewMode;
+    } else {
+      smsListViewModel.setSavedReviewMode(reviewMode);
+    }
+    String savedQuery = smsListViewModel.getSavedQuery();
+    if (savedQuery != null) {
+      currentQuery = savedQuery;
+    }
+    pendingScrollPosition = smsListViewModel.getSavedScrollPosition();
+    pendingScrollOffset = smsListViewModel.getSavedScrollOffset();
+    List<Long> savedSelection = smsListViewModel.getSavedSelectedIds();
+    if (savedSelection != null && !savedSelection.isEmpty()) {
+      selectedIds.addAll(savedSelection);
+      selectionActionMode = startSupportActionMode(selectionCallback);
+      updateSelectionUi();
+    }
+  }
+
+  @Override
+  protected void onPause() {
+    super.onPause();
+    if (llm != null && listView != null) {
+      int position = llm.findFirstVisibleItemPosition();
+      int offset = 0;
+      View first = llm.getChildAt(0);
+      if (first != null) {
+        offset = first.getTop() - listView.getPaddingTop();
+      }
+      smsListViewModel.setSavedScrollPosition(position);
+      smsListViewModel.setSavedScrollOffset(offset);
+    }
   }
 
   @Override
@@ -156,10 +206,14 @@ public class SmsActivity extends AppCompatActivity {
   }
 
   private void onSearchQueryChanged(String query) {
+    if (applyingRestoredQuery) {
+      return;
+    }
     if (isSelectionMode()) {
       finishSelection();
     }
     currentQuery = query != null ? query : "";
+    smsListViewModel.setSavedQuery(currentQuery);
     searchHandler.removeCallbacksAndMessages(null);
     requestFilter(false);
   }
@@ -186,6 +240,12 @@ public class SmsActivity extends AppCompatActivity {
         currentSms = filteredSms;
         smsItemsAdapter.submitSms(filteredSms, names, categories,
             currentSuggestions, currentReviewMode);
+        if (pendingScrollPosition != RecyclerView.NO_POSITION) {
+          if (pendingScrollPosition < smsItemsAdapter.getItemCount()) {
+            llm.scrollToPositionWithOffset(pendingScrollPosition, pendingScrollOffset);
+          }
+          pendingScrollPosition = RecyclerView.NO_POSITION;
+        }
         updateEmptyState(filteredSms, query);
       });
     });
@@ -217,9 +277,11 @@ public class SmsActivity extends AppCompatActivity {
       public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
         int swipedPosition = viewHolder.getAdapterPosition();
         SmsListArrayAdapter adapter = (SmsListArrayAdapter) listView.getAdapter();
-        if (adapter != null) {
-          adapter.pendingRemoval(swipedPosition);
+        if (adapter == null
+            || !SmsListArrayAdapter.isValidPosition(swipedPosition, adapter.getItemCount())) {
+          return;
         }
+        adapter.pendingRemoval(swipedPosition);
       }
 
       @Override
@@ -294,6 +356,11 @@ public class SmsActivity extends AppCompatActivity {
           return true;
         }
       });
+      if (!currentQuery.isEmpty()) {
+        applyingRestoredQuery = true;
+        searchView.setQuery(currentQuery, false);
+        applyingRestoredQuery = false;
+      }
       if (categoryId == ALL_CATEGORIES) {
         searchItem.expandActionView();
       }
@@ -349,6 +416,7 @@ public class SmsActivity extends AppCompatActivity {
     if (smsItemsAdapter != null) {
       smsItemsAdapter.setSelection(selectedIds);
     }
+    smsListViewModel.setSavedSelectedIds(selectedIds);
   }
 
   private void finishSelection() {
@@ -391,6 +459,7 @@ public class SmsActivity extends AppCompatActivity {
     public void onDestroyActionMode(ActionMode mode) {
       selectionActionMode = null;
       selectedIds.clear();
+      smsListViewModel.setSavedSelectedIds(Collections.emptySet());
       if (smsItemsAdapter != null) {
         smsItemsAdapter.clearSelection();
       }
@@ -420,6 +489,20 @@ public class SmsActivity extends AppCompatActivity {
           finishSelection();
         })
         .setNegativeButton(R.string.no, null)
+        .show();
+  }
+
+  private void showPendingUndoDelete(List<Map<String, String>> snapshot) {
+    if (snapshot == null || snapshot.isEmpty() || isFinishing() || isDestroyed()) {
+      return;
+    }
+    View root = findViewById(R.id.root);
+    Snackbar.make(root,
+            getResources().getQuantityString(
+                R.plurals.deleted_count, snapshot.size(), snapshot.size()),
+            Snackbar.LENGTH_LONG)
+        .setDuration((int) SmsListViewModel.UNDO_WINDOW_MS)
+        .setAction(R.string.undo, v -> smsListViewModel.restorePendingUndo())
         .show();
   }
 
