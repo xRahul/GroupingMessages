@@ -84,6 +84,7 @@ public final class BackupCrypto {
 
   public static void encrypt(InputStream plain, OutputStream out, char[] passphrase)
       throws IOException, GeneralSecurityException {
+    sweepStalePlainSpools();
     // The total length must be written (and authenticated) before the
     // ciphertext, so spool the plaintext first to learn its length.
     File spool = File.createTempFile("gmbk-plain", ".tmp");
@@ -241,6 +242,23 @@ public final class BackupCrypto {
     byte[] bytes = new byte[length];
     new SecureRandom().nextBytes(bytes);
     return bytes;
+  }
+
+  // Removes plaintext spools left by a killed predecessor export. Exports
+  // are serialized by the AppDatabase lock in DatabaseBackup, so no live
+  // spool from a concurrent encrypt can be swept here.
+  private static void sweepStalePlainSpools() {
+    String tmpDir = System.getProperty("java.io.tmpdir");
+    if (tmpDir == null) {
+      return;
+    }
+    File[] stale = new File(tmpDir).listFiles(
+        (dir, name) -> name.startsWith("gmbk-plain") && name.endsWith(".tmp"));
+    if (stale != null) {
+      for (File file : stale) {
+        deleteQuietly(file);
+      }
+    }
   }
 
   private static void deleteQuietly(File file) {

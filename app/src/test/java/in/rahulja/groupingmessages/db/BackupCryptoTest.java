@@ -41,6 +41,15 @@ public class BackupCryptoTest {
   }
 
   @Test
+  public void encryptSweepsStalePlainSpoolsAtExportStart() throws Exception {
+    java.io.File stale = java.io.File.createTempFile("gmbk-plain-stale", ".tmp");
+    assertTrue(stale.exists());
+    BackupCrypto.encrypt(new ByteArrayInputStream(payload()),
+        new ByteArrayOutputStream(), PASSPHRASE);
+    assertFalse("stale gmbk-plain spool must be swept at export start", stale.exists());
+  }
+
+  @Test
   public void wrongPassphraseFailsClosed() throws Exception {
     ByteArrayOutputStream encrypted = new ByteArrayOutputStream();
     BackupCrypto.encrypt(new ByteArrayInputStream(payload()), encrypted, PASSPHRASE);
