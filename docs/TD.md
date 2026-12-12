@@ -185,12 +185,14 @@ Baseline facts absorbed from the Phase-0 stub and later task records;
 counts below are re-derived by formula on the final tree, not copied.
 
 - Java sources: 34 files by formula `find app/src/main/java -name '*.java' | wc -l` (app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:MainActivity).
-- Executed unit tests by formula: parse every `app/build/test-results/testDebugUnitTest/*.xml` test-suite header — 30 suites, 253 tests, 0 failures, 0 errors, 0 skipped (app/build/test-results/testDebugUnitTest/TEST-in.rahulja.groupingmessages.BackupRestoreTest.xml:tests). Static `@Test` occurrences are a separate cross-check, not the executed count.
-- Lint by formula: parse `app/build/reports/lint-results-debug.xml` severities — 7 warnings, 0 errors (app/build/reports/lint-results-debug.xml:severity).
+- Static unit tests by formula `grep -rn '@Test' app/src/test | wc -l` = 253 occurrences (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Executed counts are generated snapshots recorded in task reports, not pinned in checked docs.
+- Unit test files by formula `find app/src/test -name '*.java' | wc -l` = 30 files (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Instrumented test files by formula `find app/src/androidTest -name '*.java' | wc -l` = 4 files (app/src/androidTest/java/in/rahulja/groupingmessages/ExampleInstrumentedTest.java:ExampleInstrumentedTest). Files are enumerated in the TD8 matrix.
+- Lint severities come from the generated lint report parsed at verification time; no lint count is pinned in checked docs (generated snapshot, recorded in task reports).
 - Workflows: 7 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name).
 - Manifest activities: 4 by formula count of `<activity` in `app/src/main/AndroidManifest.xml` (app/src/main/AndroidManifest.xml:MainActivity).
 - Dispatch inventory by formula `grep -rnE 'AppExecutors\.|ExecutorService|newSingleThreadExecutor|\.execute\(|\.submit\(' app/src/main/java | wc -l` = 52 lines (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
-- Dispatch split by formula `grep -rnE 'AppExecutors\.(disk|main|network)\(' app/src/main/java | wc -l` — disk call sites 16, main call sites 30, network call sites 1, definition lines 5 in `app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java` (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+- Dispatch split by formula `grep -rnE 'AppExecutors\.(disk|main|network)\(' app/src/main/java | wc -l` = 47 lines: 16 call sites (disk), 30 call sites (main), 1 call sites (network) (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+- Definition lines: 5 lines inside `app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java` (the `ExecutorService`, `newSingleThreadExecutor`, and `.execute(` lines), so 47 + 5 = 52 (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
   The Task 1 classification at the baseline commit (disk-only DB access, zero main/direct DB sites) is preserved as the baseline fact; on the final tree there are still no `.submit(` sites and `.execute(` occurs only inside `AppExecutors` (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
 - Endpoint record: opt-in `key_check_updates` (default false); HEAD to
   `R.string.latest_release_url` =

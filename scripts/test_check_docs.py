@@ -59,6 +59,11 @@ class CheckDocsTest(unittest.TestCase):
         self.assertNotEqual(code, 0, out)
         self.assertIn("FIGURE", out)
 
+    def test_generated_anchor_fixture_fails(self):
+        code, out = run("generated-anchor")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FIGURE", out)
+
     def test_gradlew_dup_fixture_fails(self):
         code, out = run("gradlew-dup")
         self.assertNotEqual(code, 0, out)

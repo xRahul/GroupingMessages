@@ -138,6 +138,9 @@ class Checker:
                 inputs.add(tok.split("*")[0].rstrip("/"))
         numbers = set(re.findall(r"\d+(?:\.\d+)*", line))
         for path, symbol in anchors:
+            parts = path.split("/")
+            if parts[0] in ("build", ".gradle") or parts[:2] == ["app", "build"]:
+                continue  # generated/untracked root: never a derivation anchor
             target = self.resolve_suffix(path)
             if target is None:
                 continue
