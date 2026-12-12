@@ -183,7 +183,7 @@ one-owner duplication, coverage diffs) plus its fixture tests in
   record. Any eventual migration goes through the TD2 rules with a
   schema-version bump.
 - **Paging / WorkManager / background sync (N2)** deferred; keyset paging
-  in TD3 is the interim bound. No background-ingest promise (PRD
+  in TD3/TD4 is the interim bound. No background-ingest promise (PRD
   non-goal). Entry criteria: for the Paging UI, device evidence that
   whole-list accumulation in `refreshList` or per-chunk whole-list
   filtering measurably hurts responsiveness at real inbox sizes; for
