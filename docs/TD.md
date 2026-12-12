@@ -112,6 +112,10 @@ All workflows in `.github/workflows/`:
 - `store.yml` — Fastlane/F-Droid metadata and released-APK validation.
 - `dependencies.yml` — dependency review on pull requests.
 - `manual_debug.yml` — manual debug APK build, workflow artifact only.
+- `codeql.yml` — CodeQL analysis (java-kotlin) on push, PR and weekly
+  schedule; results to code scanning.
+- `osv.yml` — OSV-Scanner dependency scan; report artifact. Advisory
+  until lockfiles/baseline exist.
 - `master_debug_release.yml` — rolling debug APK prerelease on pushes to
   main/master and manual dispatch.
 
