@@ -49,6 +49,7 @@ public final class DatabaseContract {
     public static final String UPDATE_AT_TRIGGER =
         String.format(CREATE_TRIGGER_FORMAT, TABLE_NAME, TABLE_NAME, TABLE_NAME, KEY_UPDATED_AT,
             CURRENT_TIMESTAMP, _ID, _ID);
+    // Config columns unchanged v1..v4 (onCreate/onUpgrade history).
     /**
      * Array of all the columns. Makes for cleaner code
      */
@@ -88,6 +89,7 @@ public final class DatabaseContract {
     public static final String UPDATE_AT_TRIGGER =
         String.format(CREATE_TRIGGER_FORMAT, TABLE_NAME, TABLE_NAME, TABLE_NAME, KEY_UPDATED_AT,
             CURRENT_TIMESTAMP, _ID, _ID);
+    // Category columns unchanged v1..v4 (onCreate/onUpgrade history).
     /**
      * Array of all the columns. Makes for cleaner code
      */
@@ -141,6 +143,55 @@ public final class DatabaseContract {
     public static final String UPDATE_AT_TRIGGER =
         String.format(CREATE_TRIGGER_FORMAT, TABLE_NAME, TABLE_NAME, TABLE_NAME, KEY_UPDATED_AT,
             CURRENT_TIMESTAMP, _ID, _ID);
+    /**
+     * Trained/model column group: exact set reset when a model is deleted
+     * (SmsDao.deleteModel / deleteModelForCategory). A row is self-trained
+     * when similar_to = _id (SmsDao.deleteSmsByMap). Provider dedupe merges
+     * this group from a trained duplicate into the surviving row.
+     */
+    public static final String[] TRAINED_COLUMNS = {
+        KEY_CATEGORY_ID,
+        KEY_SIMILAR_TO,
+        KEY_SIM_SCORE
+    };
+    // Per-version column sets derived from DatabaseHelper onCreate/onUpgrade
+    // history: v1 CREATE has no cleaned_sms/visibility/sender_type (added by
+    // CHANGES_V2 in onUpgrade oldVersion < 2); v3 changed indexes only
+    // (DatabaseHelper SMS_INDEXES_V3), so v3 columns equal v2; v4 adds
+    // provider_id (KEY_ARRAY below).
+    public static final String[] KEY_ARRAY_V1 = {
+        _ID,
+        KEY_DATE,
+        KEY_PERSON,
+        KEY_READ,
+        KEY_SEEN,
+        KEY_SUBJECT,
+        KEY_ADDRESS,
+        KEY_BODY,
+        KEY_CATEGORY_ID,
+        KEY_SIMILAR_TO,
+        KEY_SIM_SCORE,
+        KEY_CREATED_AT,
+        KEY_UPDATED_AT
+    };
+    public static final String[] KEY_ARRAY_V2 = {
+        _ID,
+        KEY_DATE,
+        KEY_PERSON,
+        KEY_READ,
+        KEY_SEEN,
+        KEY_SUBJECT,
+        KEY_ADDRESS,
+        KEY_BODY,
+        KEY_CLEANED_SMS,
+        KEY_VISIBILITY,
+        KEY_SENDER_TYPE,
+        KEY_CATEGORY_ID,
+        KEY_SIMILAR_TO,
+        KEY_SIM_SCORE,
+        KEY_CREATED_AT,
+        KEY_UPDATED_AT
+    };
     /**
      * Array of all the columns. Makes for cleaner code
      */

@@ -3,9 +3,13 @@ package in.rahulja.groupingmessages;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.graphics.Color;
 import android.util.Log;
+import java.util.ArrayList;
+import java.util.List;
 
 @SuppressWarnings("WeakerAccess") public final class DatabaseHelper extends SQLiteOpenHelper {
 
@@ -109,6 +113,13 @@ import android.util.Log;
       }
     }
     if (oldVersion < 4) {
+      // Branch by column reality: a legacy file may already carry provider_id
+      // (with duplicates) before its declared version reaches 4.
+      boolean hasProviderId = hasColumn(db, DatabaseContract.Sms.TABLE_NAME,
+          DatabaseContract.Sms.KEY_PROVIDER_ID);
+      if (hasProviderId) {
+        dedupeProviderIds(db);
+      }
       db.execSQL("INSERT OR IGNORE INTO " + DatabaseContract.Category.TABLE_NAME
           + " (" + DatabaseContract.Category._ID + ", " + DatabaseContract.Category.KEY_NAME
           + ", " + DatabaseContract.Category.KEY_COLOR + ", "
@@ -132,6 +143,7 @@ import android.util.Log;
           + DatabaseContract.Sms.KEY_VISIBILITY + ", "
           + DatabaseContract.Sms.KEY_SENDER_TYPE + ", "
           + DatabaseContract.Sms.KEY_CATEGORY_ID + ", "
+          + (hasProviderId ? DatabaseContract.Sms.KEY_PROVIDER_ID + ", " : "")
           + DatabaseContract.Sms.KEY_SIMILAR_TO + ", "
           + DatabaseContract.Sms.KEY_SIM_SCORE + ", "
           + DatabaseContract.Sms.KEY_CREATED_AT + ", "
@@ -148,6 +160,7 @@ import android.util.Log;
           + DatabaseContract.Sms.KEY_VISIBILITY + ", "
           + DatabaseContract.Sms.KEY_SENDER_TYPE + ", "
           + DatabaseContract.Sms.KEY_CATEGORY_ID + ", "
+          + (hasProviderId ? DatabaseContract.Sms.KEY_PROVIDER_ID + ", " : "")
           + DatabaseContract.Sms.KEY_SIMILAR_TO + ", "
           + DatabaseContract.Sms.KEY_SIM_SCORE + ", "
           + DatabaseContract.Sms.KEY_CREATED_AT + ", "
@@ -175,7 +188,141 @@ import android.util.Log;
       for (String createIndex : SMS_INDEXES_V4) {
         db.execSQL(createIndex);
       }
-      db.execSQL(DatabaseContract.Sms.UPDATE_AT_TRIGGER);
+    }
+    ensureTriggers(db);
+  }
+
+  // Downgrade spike outcome (see task-3 report): the v3 query set passes
+  // against the v4 schema, but dropping provider_id would silently destroy
+  // dedupe keys and cause re-import duplicates on re-upgrade. Refuse instead;
+  // the transaction rolls back so the newer database stays intact.
+  @Override
+  public void onDowngrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+    throw new SQLiteException("Downgrade refused: schema " + oldVersion + " -> "
+        + newVersion + " (supported schema is " + DatabaseContract.DATABASE_VERSION
+        + "); database left untouched, restore a backup made by this version"
+        + " or reinstall the newer app version");
+  }
+
+  private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
+    try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
+      while (cursor.moveToNext()) {
+        if (column.equals(cursor.getString(1))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static boolean triggerExists(SQLiteDatabase db, String triggerName) {
+    try (Cursor cursor = db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='trigger' AND name=?",
+        new String[] { triggerName })) {
+      return cursor.moveToFirst();
+    }
+  }
+
+  private static String triggerName(String table) {
+    return table + "_update_at_trigger";
+  }
+
+  // Recreate-then-assert inside the upgrade transaction. Only recreation or
+  // assert failure throws (rolling the upgrade back); merely missing
+  // triggers are recreated.
+  private void ensureTriggers(SQLiteDatabase db) {
+    db.execSQL("DROP TRIGGER IF EXISTS "
+        + triggerName(DatabaseContract.Sms.TABLE_NAME));
+    db.execSQL(DatabaseContract.Sms.UPDATE_AT_TRIGGER);
+    if (!triggerExists(db, triggerName(DatabaseContract.Config.TABLE_NAME))) {
+      db.execSQL(DatabaseContract.Config.UPDATE_AT_TRIGGER);
+    }
+    if (!triggerExists(db, triggerName(DatabaseContract.Category.TABLE_NAME))) {
+      db.execSQL(DatabaseContract.Category.UPDATE_AT_TRIGGER);
+    }
+    String[] expected = {
+        triggerName(DatabaseContract.Config.TABLE_NAME),
+        triggerName(DatabaseContract.Category.TABLE_NAME),
+        triggerName(DatabaseContract.Sms.TABLE_NAME)};
+    for (String name : expected) {
+      if (!triggerExists(db, name)) {
+        throw new SQLiteException("Missing update_at trigger after recreation: " + name);
+      }
+    }
+  }
+
+  private static boolean isSelfTrained(long id, long similarTo) {
+    return similarTo != 0 && similarTo == id;
+  }
+
+  // Merge the TRAINED_COLUMNS group from a trained duplicate into the
+  // surviving (lowest _id) row, remap similar_to references, delete losers.
+  private void dedupeProviderIds(SQLiteDatabase db) {
+    List<Long> duplicateProviders = new ArrayList<>();
+    try (Cursor cursor = db.rawQuery(
+        "SELECT " + DatabaseContract.Sms.KEY_PROVIDER_ID + " FROM "
+            + DatabaseContract.Sms.TABLE_NAME + " WHERE "
+            + DatabaseContract.Sms.KEY_PROVIDER_ID + " IS NOT NULL GROUP BY "
+            + DatabaseContract.Sms.KEY_PROVIDER_ID + " HAVING COUNT(*) > 1", null)) {
+      while (cursor.moveToNext()) {
+        duplicateProviders.add(cursor.getLong(0));
+      }
+    }
+    for (long providerId : duplicateProviders) {
+      List<long[]> rows = new ArrayList<>();
+      List<Long> rowCategories = new ArrayList<>();
+      List<Double> rowScores = new ArrayList<>();
+      List<Boolean> rowCategoryNull = new ArrayList<>();
+      List<Boolean> rowScoreNull = new ArrayList<>();
+      try (Cursor cursor = db.query(DatabaseContract.Sms.TABLE_NAME,
+          new String[] { DatabaseContract.Sms._ID, DatabaseContract.Sms.KEY_CATEGORY_ID,
+              DatabaseContract.Sms.KEY_SIMILAR_TO, DatabaseContract.Sms.KEY_SIM_SCORE },
+          DatabaseContract.Sms.KEY_PROVIDER_ID + " = ?",
+          new String[] { String.valueOf(providerId) }, null, null,
+          DatabaseContract.Sms._ID + " ASC")) {
+        while (cursor.moveToNext()) {
+          rows.add(new long[] { cursor.getLong(0), cursor.getLong(2) });
+          int catIndex = cursor.getColumnIndexOrThrow(
+              DatabaseContract.Sms.KEY_CATEGORY_ID);
+          rowCategoryNull.add(cursor.isNull(catIndex));
+          rowCategories.add(cursor.getLong(catIndex));
+          int scoreIndex = cursor.getColumnIndexOrThrow(
+              DatabaseContract.Sms.KEY_SIM_SCORE);
+          rowScoreNull.add(cursor.isNull(scoreIndex));
+          rowScores.add(cursor.getDouble(scoreIndex));
+        }
+      }
+      if (rows.size() < 2) {
+        continue;
+      }
+      long winnerId = rows.get(0)[0];
+      boolean winnerTrained = isSelfTrained(winnerId, rows.get(0)[1]);
+      for (int i = 1; i < rows.size(); i++) {
+        long loserId = rows.get(i)[0];
+        if (!winnerTrained && isSelfTrained(loserId, rows.get(i)[1])) {
+          ContentValues values = new ContentValues();
+          if (rowCategoryNull.get(i)) {
+            values.putNull(DatabaseContract.Sms.KEY_CATEGORY_ID);
+          } else {
+            values.put(DatabaseContract.Sms.KEY_CATEGORY_ID, rowCategories.get(i));
+          }
+          values.put(DatabaseContract.Sms.KEY_SIMILAR_TO, winnerId);
+          if (rowScoreNull.get(i)) {
+            values.putNull(DatabaseContract.Sms.KEY_SIM_SCORE);
+          } else {
+            values.put(DatabaseContract.Sms.KEY_SIM_SCORE, rowScores.get(i));
+          }
+          db.update(DatabaseContract.Sms.TABLE_NAME, values,
+              DatabaseContract.Sms._ID + " = ?",
+              new String[] { String.valueOf(winnerId) });
+          winnerTrained = true;
+        }
+        db.execSQL("UPDATE " + DatabaseContract.Sms.TABLE_NAME + " SET "
+            + DatabaseContract.Sms.KEY_SIMILAR_TO + " = " + winnerId + " WHERE "
+            + DatabaseContract.Sms.KEY_SIMILAR_TO + " = " + loserId);
+        db.delete(DatabaseContract.Sms.TABLE_NAME, DatabaseContract.Sms._ID + " = ?",
+            new String[] { String.valueOf(loserId) });
+      }
     }
   }
 
@@ -183,5 +330,35 @@ import android.util.Log;
   public void onOpen(SQLiteDatabase db) {
     super.onOpen(db);
     db.setForeignKeyConstraintsEnabled(true);
+    ensureUnknownCategory(db);
+  }
+
+  // Pinned seed: verify-first (mirrors CategoryDao.ensureDefaultsExist),
+  // then idempotent INSERT OR IGNORE. Never overwrites an existing _ID=1.
+  private void ensureUnknownCategory(SQLiteDatabase db) {
+    boolean categoryExists = false;
+    try (Cursor cursor = db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+        new String[] { DatabaseContract.Category.TABLE_NAME })) {
+      categoryExists = cursor.moveToFirst();
+    }
+    if (!categoryExists) {
+      return;
+    }
+    try (Cursor cursor = db.query(DatabaseContract.Category.TABLE_NAME,
+        new String[] { DatabaseContract.Category._ID },
+        DatabaseContract.Category._ID + " = ?", new String[] { "1" },
+        null, null, null)) {
+      if (cursor.moveToFirst()) {
+        return;
+      }
+    }
+    // Color.WHITE is -1, matching createCategoryTable / CategoryDao seed.
+    db.execSQL("INSERT OR IGNORE INTO " + DatabaseContract.Category.TABLE_NAME
+        + " (" + DatabaseContract.Category._ID + ", "
+        + DatabaseContract.Category.KEY_NAME + ", "
+        + DatabaseContract.Category.KEY_COLOR + ", "
+        + DatabaseContract.Category.KEY_VISIBILITY
+        + ") VALUES (1, 'Unknown', '-1', 1)");
   }
 }

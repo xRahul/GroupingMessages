@@ -192,16 +192,27 @@ public final class DatabaseBackup {
     }
   }
 
-  /**
-   * Rejects a well-formed but foreign or future-schema SQLite file before it
-   * replaces the live database.
-   */
   private static void validateBackup(File file) throws IOException {
+    validateBackupFile(file);
+  }
+
+  /**
+   * Raw readonly validation of a candidate backup against its declared
+   * schema version (supported user_version 1..DATABASE_VERSION). Rejects
+   * foreign files missing a table, a per-version column, or the pinned
+   * category _ID=1 row, naming the offending version/table/column.
+   * Extra columns beyond the declared set are allowed (column reality is
+   * handled at upgrade time). Task 4 import sequencing calls this before
+   * any helper open or install.
+   */
+  public static void validateBackupFile(File file) throws IOException {
     verifySqliteHeader(file);
     try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
         file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY)) {
-      if (db.getVersion() > DatabaseContract.DATABASE_VERSION) {
-        throw new IOException("Backup schema is newer than this app");
+      int version = db.getVersion();
+      if (version < 1 || version > DatabaseContract.DATABASE_VERSION) {
+        throw new IOException("Unsupported backup schema version: " + version
+            + " (supported: 1.." + DatabaseContract.DATABASE_VERSION + ")");
       }
       try (Cursor cursor = db.rawQuery("PRAGMA integrity_check", null)) {
         if (!cursor.moveToFirst() || !"ok".equalsIgnoreCase(cursor.getString(0))) {
@@ -219,10 +230,45 @@ public final class DatabaseBackup {
             throw new IOException("Backup is missing table: " + table);
           }
         }
+        java.util.Set<String> actual = new java.util.HashSet<>();
+        try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
+          while (cursor.moveToNext()) {
+            actual.add(cursor.getString(1));
+          }
+        }
+        for (String column : requiredColumns(table, version)) {
+          if (!actual.contains(column)) {
+            throw new IOException("Backup schema v" + version + " missing column: "
+                + table + "." + column);
+          }
+        }
+      }
+      try (Cursor cursor = db.rawQuery(
+          "SELECT 1 FROM " + DatabaseContract.Category.TABLE_NAME + " WHERE "
+              + DatabaseContract.Category._ID + " = 1", null)) {
+        if (!cursor.moveToFirst()) {
+          throw new IOException("Backup missing category _ID=1 (Unknown)");
+        }
       }
     } catch (android.database.sqlite.SQLiteException e) {
       throw new IOException("Backup is not a valid SQLite database", e);
     }
+  }
+
+  private static String[] requiredColumns(String table, int version) {
+    if (DatabaseContract.Sms.TABLE_NAME.equals(table)) {
+      if (version >= 4) {
+        return DatabaseContract.Sms.KEY_ARRAY;
+      }
+      if (version >= 2) {
+        return DatabaseContract.Sms.KEY_ARRAY_V2;
+      }
+      return DatabaseContract.Sms.KEY_ARRAY_V1;
+    }
+    if (DatabaseContract.Category.TABLE_NAME.equals(table)) {
+      return DatabaseContract.Category.KEY_ARRAY;
+    }
+    return DatabaseContract.Config.KEY_ARRAY;
   }
 
   /**

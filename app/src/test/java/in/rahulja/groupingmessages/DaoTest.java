@@ -528,4 +528,57 @@ public class DaoTest {
     }
     assertEquals(2, SmsDao.countAll(ctx));
   }
+
+  private boolean unknownCategoryVisible() {
+    for (Map<String, String> c : CategoryDao.getAllVisibleCategories(ctx)) {
+      if ("1".equals(c.get(DatabaseContract.Category._ID))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @Test
+  public void deleteByIdUnknownCategoryRefused() {
+    assertEquals(0, CategoryDao.deleteById(ctx, 1L));
+    assertNotNull(CategoryDao.getById(ctx, 1L));
+    assertTrue(unknownCategoryVisible());
+  }
+
+  @Test
+  public void deleteCategoryUnknownCategoryRefused() {
+    CategoryDao.deleteCategory(ctx, 1L);
+    assertNotNull(CategoryDao.getById(ctx, 1L));
+    assertTrue(unknownCategoryVisible());
+  }
+
+  @Test
+  public void updateCategoryHidingUnknownCategoryRefused() {
+    Map<String, String> unknown = new HashMap<>();
+    unknown.put(DatabaseContract.Category._ID, "1");
+    unknown.put(DatabaseContract.Category.KEY_NAME, "Unknown");
+    unknown.put(DatabaseContract.Category.KEY_VISIBILITY, "0");
+    unknown.put(DatabaseContract.Category.KEY_COLOR,
+        String.valueOf(android.graphics.Color.WHITE));
+    assertEquals(Boolean.FALSE, CategoryDao.updateCategory(ctx, unknown));
+    assertTrue(unknownCategoryVisible());
+  }
+
+  @Test
+  public void unknownCategorySeedRestoredOnReopenIdempotently() {
+    AppDatabase.get(ctx).execSQL("DELETE FROM "
+        + DatabaseContract.Category.TABLE_NAME + " WHERE "
+        + DatabaseContract.Category._ID + " = 1");
+    AppDatabase.close(ctx);
+    AppDatabase.get(ctx);
+    Category unknown = CategoryDao.getById(ctx, 1L);
+    assertNotNull(unknown);
+    assertEquals("Unknown", unknown.getName());
+    assertTrue(unknownCategoryVisible());
+
+    AppDatabase.close(ctx);
+    AppDatabase.get(ctx);
+    assertEquals(1, CategoryDao.getAllOrderedByPipelineOrder(ctx).size());
+    assertEquals("Unknown", CategoryDao.getById(ctx, 1L).getName());
+  }
 }
