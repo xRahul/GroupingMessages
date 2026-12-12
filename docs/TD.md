@@ -129,10 +129,10 @@ owner is `.github/workflows/release.yml:VERSION_CODE`:
 
 `versionCode = X*10000 + Y*100 + Z` (.github/workflows/release.yml:VERSION_CODE)
 
-`versionName` is the tag without its leading `v`. Local defaults in
-`build.gradle` exist only for developer builds: current local default
-versionName `1.8.1` and versionCode `10801` (build.gradle:versionName). CI passes `-PversionCode` and `-PversionName`
-(app/build.gradle:versionCode). No other SSOT document restates the
+`versionName` is the tag without its leading `v`.
+Local defaults: versionName `1.8.1` (build.gradle:versionName); versionCode `10801` (build.gradle:versionCode).
+These exist only for developer builds. CI passes `-PversionCode` and
+`-PversionName` to override them. No other SSOT document restates the
 formula; they link here.
 
 ## TD8 Verification matrix
