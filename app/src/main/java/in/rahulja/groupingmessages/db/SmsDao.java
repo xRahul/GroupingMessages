@@ -398,13 +398,18 @@ public final class SmsDao {
   }
 
   public static void deleteModel(Context context) {
+    deleteModel(AppDatabase.get(context));
+  }
+
+  // Runs on the caller's handle so CategoryDao can span this update and the
+  // category change in one transaction; never opens its own transaction.
+  static void deleteModel(SQLiteDatabase db) {
 
     ContentValues values = new ContentValues();
     values.put(DatabaseContract.Sms.KEY_CATEGORY_ID, UNKNOWN_CATEGORY_ID);
     values.put(DatabaseContract.Sms.KEY_SIMILAR_TO, 0);
     values.put(DatabaseContract.Sms.KEY_SIM_SCORE, 0.0);
 
-    SQLiteDatabase db = AppDatabase.get(context);
     db.update(
         DatabaseContract.Sms.TABLE_NAME,
         values,
@@ -413,6 +418,10 @@ public final class SmsDao {
   }
 
   static void deleteModelForCategory(Context context, long categoryId) {
+    deleteModelForCategory(AppDatabase.get(context), categoryId);
+  }
+
+  static void deleteModelForCategory(SQLiteDatabase db, long categoryId) {
 
     ContentValues values = new ContentValues();
     values.put(DatabaseContract.Sms.KEY_CATEGORY_ID, UNKNOWN_CATEGORY_ID);
@@ -422,7 +431,6 @@ public final class SmsDao {
     String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION;
     String[] selectionArgs = { String.valueOf(categoryId) };
 
-    SQLiteDatabase db = AppDatabase.get(context);
     db.update(
         DatabaseContract.Sms.TABLE_NAME,
         values,

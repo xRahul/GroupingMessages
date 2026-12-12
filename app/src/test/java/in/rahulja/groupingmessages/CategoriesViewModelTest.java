@@ -16,10 +16,16 @@ import android.graphics.Color;
 import android.os.Looper;
 import in.rahulja.groupingmessages.db.AppDatabase;
 import in.rahulja.groupingmessages.db.CategoryDao;
+import in.rahulja.groupingmessages.db.ConfigDao;
+import in.rahulja.groupingmessages.db.DatabaseBackup;
 import in.rahulja.groupingmessages.db.SmsDao;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.CategoriesViewModel;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -200,6 +206,99 @@ public class CategoriesViewModelTest {
       assertEquals("1", sms.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
     }
     assertEquals(0, CategoryDao.getCountPerCategory(ctx, newsId));
+  }
+
+  @Test
+  public void deleteCategoryFailureRollsBackAndSurfacesError() throws InterruptedException {
+    long newsId = CategoryDao.insert(ctx, "News");
+    Map<String, String> sms = smsMap(123456L, "hello", newsId);
+    sms.put(DatabaseContract.Sms.KEY_SIMILAR_TO, String.valueOf(newsId));
+    sms.put(DatabaseContract.Sms.KEY_SIM_SCORE, "0.9");
+    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(sms));
+    // Second-step failure: hide the category after SMS were reassigned.
+    AppDatabase.get(ctx).execSQL("CREATE TRIGGER fail_cat_update BEFORE UPDATE ON category "
+        + "BEGIN SELECT RAISE(ABORT, 'forced category hide failure'); END");
+
+    viewModel.deleteCategory(newsId);
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+
+    // Task 5 boundary: the failure reaches the error channel, not swallowed.
+    assertNotNull(viewModel.getError().getValue());
+    assertTrue(viewModel.getError().getValue().contains("forced category hide failure"));
+    Map<String, String> stored = SmsDao.getAll(ctx).get(0);
+    assertEquals(String.valueOf(newsId), stored.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+    assertEquals(String.valueOf(newsId), stored.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    boolean visible = false;
+    for (Map<String, String> c : CategoryDao.getAllVisibleCategories(ctx)) {
+      if (String.valueOf(newsId).equals(c.get(DatabaseContract.Category._ID))) {
+        visible = true;
+      }
+    }
+    assertTrue(visible);
+  }
+
+  @Test
+  public void queuedDeleteCallbackShowsDeleteEffectThenImportWinsFinalDb()
+      throws Exception {
+    long newsId = CategoryDao.insert(ctx, "News");
+    SmsDao.storeTrainedInboxSms(ctx,
+        Collections.singletonList(smsMap(123456L, "hello", newsId)));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    DatabaseBackup.exportTo(ctx, out);
+    AppDatabase.get(ctx);
+    byte[] payload = out.toByteArray();
+    // Live-only marker written after export: absent from the import payload.
+    ConfigDao.put(ctx, "task8_probe", "live-only");
+
+    CountDownLatch blockerStarted = new CountDownLatch(1);
+    CountDownLatch releaseBlocker = new CountDownLatch(1);
+    AppExecutors.disk(() -> {
+      blockerStarted.countDown();
+      try {
+        releaseBlocker.await(10, TimeUnit.SECONDS);
+      } catch (InterruptedException ignored) {
+      }
+    });
+    assertTrue(blockerStarted.await(10, TimeUnit.SECONDS));
+
+    // Task 1 (delete) and task 2 (import) both queued on the single disk
+    // thread while it is blocked; FIFO submission order serializes them.
+    viewModel.deleteCategory(newsId);
+    java.util.List<Throwable> importErrors =
+        Collections.synchronizedList(new ArrayList<>());
+    AppExecutors.disk(() -> {
+      try {
+        DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(payload));
+      } catch (IOException e) {
+        throw new RuntimeException(e);
+      }
+    }, importErrors::add);
+    releaseBlocker.countDown();
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+
+    // Task 1 effect reached the callback: snapshot taken inside task 1 lists
+    // only Unknown, even though task 2 has since replaced the database.
+    List<Category> emitted = viewModel.getCategories().getValue();
+    assertNotNull(emitted);
+    assertEquals(1, emitted.size());
+    assertEquals("Unknown", emitted.get(0).getName());
+    assertTrue(importErrors.toString(), importErrors.isEmpty());
+    assertEquals(null, viewModel.getError().getValue());
+
+    // Final DB equals the import payload: live-only probe gone, News and its
+    // SMS restored by the import.
+    assertEquals(null, ConfigDao.getValue(ctx, "task8_probe"));
+    boolean newsVisible = false;
+    for (Map<String, String> c : CategoryDao.getAllVisibleCategories(ctx)) {
+      if (String.valueOf(newsId).equals(c.get(DatabaseContract.Category._ID))) {
+        newsVisible = true;
+      }
+    }
+    assertTrue(newsVisible);
+    assertEquals(String.valueOf(newsId),
+        SmsDao.getAll(ctx).get(0).get(DatabaseContract.Sms.KEY_CATEGORY_ID));
   }
 
   // Simulates READ_SMS revoked after grant: inbox provider throws SecurityException.

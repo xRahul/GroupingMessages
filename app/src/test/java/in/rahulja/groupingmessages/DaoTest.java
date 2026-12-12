@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -562,6 +563,61 @@ public class DaoTest {
       }
     }
     return false;
+  }
+
+  @Test
+  public void deleteCategoryRollsBackSmsReassignWhenCategoryHideFails() {
+    long tempCat = CategoryDao.insert(ctx, "Temporary");
+    SmsDao.storeTrainedInboxSms(ctx,
+        Collections.singletonList(smsMap(1000L, "keep-me", tempCat, tempCat, 0.9d)));
+    // Failure injected at the second step (hide the category), after the
+    // SMS reassign-to-Unknown step has already executed.
+    AppDatabase.get(ctx).execSQL("CREATE TRIGGER fail_cat_update BEFORE UPDATE ON category "
+        + "BEGIN SELECT RAISE(ABORT, 'forced category hide failure'); END");
+
+    try {
+      CategoryDao.deleteCategory(ctx, tempCat);
+      fail("forced category hide failure should propagate");
+    } catch (RuntimeException expected) {
+      assertTrue(expected.getMessage(),
+          expected.getMessage().contains("forced category hide failure"));
+    }
+
+    Map<String, String> sms = SmsDao.getAll(ctx).get(0);
+    assertEquals(String.valueOf(tempCat),
+        sms.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+    assertEquals(String.valueOf(tempCat), sms.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    assertEquals(0.9f, Float.parseFloat(sms.get(DatabaseContract.Sms.KEY_SIM_SCORE)), 0.0f);
+    boolean visible = false;
+    for (Map<String, String> c : CategoryDao.getAllVisibleCategories(ctx)) {
+      if (String.valueOf(tempCat).equals(c.get(DatabaseContract.Category._ID))) {
+        visible = true;
+      }
+    }
+    assertTrue(visible);
+  }
+
+  @Test
+  public void deleteCategoriesRollsBackSmsResetWhenCategoryDeleteFails() {
+    long tempCat = CategoryDao.insert(ctx, "Temporary");
+    SmsDao.storeTrainedInboxSms(ctx,
+        Collections.singletonList(smsMap(1000L, "keep-me-too", tempCat, tempCat, 0.9d)));
+    AppDatabase.get(ctx).execSQL("CREATE TRIGGER fail_cat_delete BEFORE DELETE ON category "
+        + "BEGIN SELECT RAISE(ABORT, 'forced category delete failure'); END");
+
+    try {
+      CategoryDao.deleteCategories(ctx);
+      fail("forced category delete failure should propagate");
+    } catch (RuntimeException expected) {
+      assertTrue(expected.getMessage(),
+          expected.getMessage().contains("forced category delete failure"));
+    }
+
+    Map<String, String> sms = SmsDao.getAll(ctx).get(0);
+    assertEquals(String.valueOf(tempCat),
+        sms.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+    assertEquals(String.valueOf(tempCat), sms.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    assertEquals(2, CategoryDao.getAllOrderedByPipelineOrder(ctx).size());
   }
 
   @Test

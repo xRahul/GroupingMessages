@@ -144,17 +144,22 @@ public class CategoriesViewModel extends AndroidViewModel {
   public void refresh() {
 
     Application application = getApplication();
-    runOnDisk(() -> {
-      List<Category> loadedCategories = loadVisibleCategories(application);
-      Map<Long, String> unreadCounts = zeroedCountsFor(loadedCategories);
-      Map<Long, String> readCounts = zeroedCountsFor(loadedCategories);
-      joinSmsCountsInto(application, unreadCounts, readCounts);
+    runOnDisk(() -> loadCategoriesAndPostOnMain(application));
+  }
 
-      AppExecutors.main(() -> {
-        unreadCountsByCategoryId.setValue(unreadCounts);
-        readCountsByCategoryId.setValue(readCounts);
-        categories.setValue(loadedCategories);
-      });
+  // Disk-thread load, main-thread post; callable inside a larger disk task
+  // so that task's callback snapshots its own effect before later queued
+  // disk work (e.g. an import) replaces the database.
+  private void loadCategoriesAndPostOnMain(Application application) {
+    List<Category> loadedCategories = loadVisibleCategories(application);
+    Map<Long, String> unreadCounts = zeroedCountsFor(loadedCategories);
+    Map<Long, String> readCounts = zeroedCountsFor(loadedCategories);
+    joinSmsCountsInto(application, unreadCounts, readCounts);
+
+    AppExecutors.main(() -> {
+      unreadCountsByCategoryId.setValue(unreadCounts);
+      readCountsByCategoryId.setValue(readCounts);
+      categories.setValue(loadedCategories);
     });
   }
 
@@ -191,8 +196,11 @@ public class CategoriesViewModel extends AndroidViewModel {
 
     Application application = getApplication();
     runOnDisk(() -> {
+      // CategoryDao fetches its DB handle inside this disk task and runs
+      // reassign+hide as one transaction; the list snapshot below is taken
+      // in the same task, never from a handle captured before queueing.
       CategoryDao.deleteCategory(application, categoryId);
-      AppExecutors.main(this::refresh);
+      loadCategoriesAndPostOnMain(application);
     });
   }
 

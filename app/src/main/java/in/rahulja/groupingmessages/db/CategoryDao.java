@@ -96,17 +96,24 @@ public final class CategoryDao {
 
   public static void deleteCategories(Context context) {
 
-    SmsDao.deleteModel(context);
-
     String selection = DatabaseContract.Category._ID + " != ?";
     String[] selectionArgs = { String.valueOf(UNKNOWN_CATEGORY_ID) };
 
+    // Single orchestration point: both writes on one handle fetched here
+    // (inside the caller's disk task), one transaction or neither lands.
     SQLiteDatabase db = AppDatabase.get(context);
-    db.delete(
-        DatabaseContract.Category.TABLE_NAME,
-        selection,
-        selectionArgs
-    );
+    db.beginTransaction();
+    try {
+      SmsDao.deleteModel(db);
+      db.delete(
+          DatabaseContract.Category.TABLE_NAME,
+          selection,
+          selectionArgs
+      );
+      db.setTransactionSuccessful();
+    } finally {
+      db.endTransaction();
+    }
   }
 
   public static void deleteCategory(Context context, long categoryId) {
@@ -115,21 +122,28 @@ public final class CategoryDao {
       Log.w(TAG, "Refusing to delete/hide pinned Unknown category _ID=1");
       return;
     }
-    SmsDao.deleteModelForCategory(context, categoryId);
-
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
     String[] selectionArgs = { String.valueOf(categoryId) };
 
     ContentValues values = new ContentValues();
     values.put(DatabaseContract.Category.KEY_VISIBILITY, 0);
 
+    // Single orchestration point: reassign + hide on one handle fetched
+    // here (inside the caller's disk task), one transaction or neither.
     SQLiteDatabase db = AppDatabase.get(context);
-    db.update(
-        DatabaseContract.Category.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    db.beginTransaction();
+    try {
+      SmsDao.deleteModelForCategory(db, categoryId);
+      db.update(
+          DatabaseContract.Category.TABLE_NAME,
+          values,
+          selection,
+          selectionArgs
+      );
+      db.setTransactionSuccessful();
+    } finally {
+      db.endTransaction();
+    }
   }
 
   public static int getCountPerCategory(Context context, long categoryId) {
