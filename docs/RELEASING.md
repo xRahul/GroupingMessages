@@ -3,7 +3,7 @@
 ## Preconditions
 
 - `master` is green: unit tests, lint, debug build.
-- The version has been smoke-tested on API 24 and API 36.
+- The version has been smoke-tested on API 24 and API 36 (build.gradle:minSdkVersion).
 - The signing secrets exist in the repository:
   `KEY_STORE_BASE64`, `KEY_STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 
@@ -20,12 +20,14 @@ Or run **Release -> Run workflow** and choose `patch`, `minor`, or `major`. The
 workflow bumps the version, updates `metadata/in.rahulja.groupingmessages.yml`, commits
 and pushes that change, creates the tag, and then builds it.
 
-`versionName` = `1.7.0`; `versionCode` = `10700` (`1*10000 + 7*100 + 0`).
+The tag example above is illustrative (fenced example). The version
+formula is owned by [TD7](TD.md#td7-versioning) and is not restated here.
 
 ## What the release workflow does
 
 1. Validates the tag shape and that the tag exists.
-2. Runs `testDebugUnitTest` and `lintDebug` on the tagged commit.
+2. Runs `testDebugUnitTest` and `lintDebug` on the tagged commit. CI
+   (`ci.yml`) also runs the docs SSOT check (`scripts/check_docs.py`).
 3. Builds the unsigned release twice and fails if the APKs differ.
 4. Decodes the keystore into `$RUNNER_TEMP/keystore`, signs, verifies the signature,
    checks package/version/no-debuggable/no-testOnly, and deletes the keystore in an

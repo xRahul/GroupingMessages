@@ -54,6 +54,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Check Docs SSOT
+        run: |
+          python3 scripts/check_docs.py
+          python3 scripts/test_check_docs.py
       - name: Forbid SMS content in logs
         run: |
           if grep -RInE 'Log\.[a-z]+\(.*(KEY_BODY|KEY_ADDRESS|trainedSmsMap|strBody|strAddress|sms\.getBody|sms\.getAddress)' app/src/main/java; then

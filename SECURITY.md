@@ -37,10 +37,11 @@ reporting, advertising, account, or sync service.
 **Backups:** the export/import feature copies the SQLite database through the system
 file picker. The default export is plaintext and contains every stored message in
 plain text; treat it as sensitive and do not put it in cloud storage or send it to
-anyone you do not trust. A passphrase-protected export is shipped: it writes the
-versioned `GMBK1` AES-256-GCM container implemented in `BackupCrypto.java`
-(PBKDF2-HMAC-SHA256, per-file salt and IV). Plaintext remains the default only
-when no passphrase is supplied.
+anyone you do not trust. A passphrase-protected export is shipped instead when the
+user sets a passphrase (container format owned by
+[ARCHITECTURE](docs/ARCHITECTURE.md#backup-format)). Plaintext remains the default
+only when no passphrase is supplied, and plaintext import requires an explicit
+modal confirmation.
 
 ## Security properties
 
@@ -81,13 +82,21 @@ data on rooted devices becomes a product requirement — a rooted device is
 currently an accepted risk (see Known limitations) — and then only as its
 own migration project with a tested restore path.
 
+## Privacy and deletion
+
+Message content never leaves the device except in a backup file the user
+explicitly exports through the system file picker. Deleting the app
+data (or uninstalling) destroys the local database; there is no server
+copy to delete and no account to close. Exported backup files are the
+user's responsibility once written.
+
 ## Known limitations
 
 - The database is not encrypted at rest beyond Android's device encryption. A
   rooted device or an ADB backup can read it.
 - The default backup file is plaintext. The user chooses its destination and must
-  protect it. Passphrase-protected export writes the encrypted `GMBK1`
-  AES-256-GCM container (`BackupCrypto.java`) instead.
+  protect it. Passphrase-protected export writes the encrypted container
+  instead (see [ARCHITECTURE](docs/ARCHITECTURE.md#backup-format)).
 - The update check is opt-in and validates the redirect host, but it still reveals app
   use to GitHub when enabled.
 - The app is not a default SMS handler and does not claim Play Store SMS

@@ -1,3 +1,7 @@
+> Historical snapshot — not the source of truth. Current SSOT: [README](../../../README.md) · [PRD](../../../docs/PRD.md) · [TD](../../../docs/TD.md).
+> Owners: product [PRD](../../../docs/PRD.md) · design [TD](../../../docs/TD.md) · architecture [ARCHITECTURE](../../../docs/ARCHITECTURE.md) · security [SECURITY](../../../SECURITY.md).
+> Do not edit figures here; update the owner document instead.
+
 # Master Debug APK Auto-Release Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

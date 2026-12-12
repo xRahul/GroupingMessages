@@ -8,8 +8,8 @@
 
 An Android app that automatically categorizes your SMS into categories of your choice.
 
-- **Minimum supported Android:** 7.0 Nougat (API 24)
-- **Target/compile SDK:** Android 16 (API 36)
+- **Minimum supported Android:** 7.0 Nougat (API 24) (build.gradle:minSdkVersion)
+- **Target/compile SDK:** Android 16 (API 36) (build.gradle:targetSdkVersion)
 - **Build JDK:** 21
 
 Every trained model is user specific: the app learns from the messages you move into
@@ -41,13 +41,15 @@ training, or categorizing messages (see [Privacy](#privacy)).
 
 ## Screenshots
 
-![Categories](https://github.com/xRahul/GroupingMessages/raw/master/fastlane/metadata/android/en-US/phoneScreenshots/1.png)
+![Categories](fastlane/metadata/android/en-US/phoneScreenshots/1.png)
 
-![Messages](https://github.com/xRahul/GroupingMessages/raw/master/fastlane/metadata/android/en-US/phoneScreenshots/2.png)
+![Messages](fastlane/metadata/android/en-US/phoneScreenshots/2.png)
 
-![Settings](https://github.com/xRahul/GroupingMessages/raw/master/fastlane/metadata/android/en-US/phoneScreenshots/3.png)
+![Settings](fastlane/metadata/android/en-US/phoneScreenshots/3.png)
 
 ## Building
+
+This section is the sole build-command owner; other docs link here.
 
 Requirements:
 
@@ -64,10 +66,8 @@ Requirements:
 ## Releasing
 
 A release is built from an existing annotated tag `vX.Y.Z`. The tag is the only source
-of truth:
-
-- `versionName` = `X.Y.Z`
-- `versionCode` = `X*10000 + Y*100 + Z`
+of truth; the version formula is owned by [TD7](docs/TD.md#td7-versioning)
+and is not restated here.
 
 ```bash
 git tag -a v1.7.0 -m "Grouping Messages 1.7.0"
@@ -79,8 +79,9 @@ That bumps the version, updates the F-Droid recipe, commits, tags, and builds.
 
 The release workflow runs unit tests and lint, builds the unsigned APK twice to confirm
 the output is reproducible, signs it from the repository secrets, verifies the
-signature and manifest, and uploads the release APK, a debug APK, and their SHA-256
-files to the GitHub release. See [docs/RELEASING.md](docs/RELEASING.md).
+signature and manifest, and uploads the signed release APK and its checksum to the
+GitHub release. No debug APK is attached to a release. See
+[docs/RELEASING.md](docs/RELEASING.md) and [TD6](docs/TD.md#td6-cicd-and-workflows).
 
 ## Store distribution
 
@@ -116,12 +117,13 @@ store workflow.
 
 Settings exports a consistent copy of the SQLite database to a destination you choose in
 the system file picker. A plaintext backup contains every stored SMS, sender address and
-category; set a passphrase on the export screen to write an AES-256-GCM encrypted
-container instead. Contact names are resolved at runtime and are not stored in the
-database. Import validates the SQLite header, `PRAGMA integrity_check`, the schema
-version and required tables on a scratch copy before replacing the live database; an
-encrypted backup prompts for its passphrase. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-format-notes) for details.
+category; set a passphrase on the export screen to write the encrypted container
+instead, and expect an explicit confirmation before importing a plaintext backup.
+Contact names are resolved at runtime and are not stored in the
+database. Import validates the candidate on a scratch copy before replacing the live
+database; an encrypted backup prompts for its passphrase. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-format) for the format and
+[TD5](docs/TD.md#td5-backup-and-restore) for the import sequence.
 
 ## License
 
