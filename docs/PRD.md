@@ -29,7 +29,7 @@ F-Droid and IzzyOnDroid without hidden network behavior or data collection.
 - `versionName = X.Y.Z`, `versionCode = X*10000 + Y*100 + Z`.
 - Unit tests and lint must pass before signing.
 - Two clean builds must be byte-identical.
-- Signed APK and SHA-256 are attached to the GitHub release.
+- The signed release APK and its SHA-256 checksum are attached to the GitHub release. No debug APK is attached to the release.
 - F-Droid recipe and Fastlane metadata are validated by CI.
 
 ## Pipeline flow

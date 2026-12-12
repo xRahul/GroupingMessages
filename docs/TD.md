@@ -43,12 +43,18 @@
 
 ## CI/CD
 
-1. `ci.yml`: wrapper validation, lint, unit tests, debug build.
+1. `ci.yml`: wrapper validation, lint, unit tests, debug build. The Sonar scan step
+   (`ci.yml:70-75`, `Sonar Scan (gated on SONAR_TOKEN secret)`) runs only when the
+   `SONAR_TOKEN` secret is set (`if: env.SONAR_TOKEN != ''`).
 2. `instrumented.yml`: emulator matrix API 24 and 36.
 3. `release.yml`: tag validation, tests, lint, reproducible unsigned builds, signing from
    `$RUNNER_TEMP`, APK verification, GitHub release.
 4. `store.yml`: Fastlane/F-Droid metadata and released APK validation.
 5. `dependencies.yml`: dependency review on pull requests.
+6. `manual_debug.yml`: manual (`workflow_dispatch`) debug APK build, uploaded as a
+   workflow artifact only.
+7. `master_debug_release.yml`: rolling debug APK prerelease (`debug-latest`) on pushes
+   to `main`/`master` and manual dispatch.
 
 Secrets: `KEY_STORE_BASE64`, `KEY_STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. The
 keystore is decoded outside the checkout and deleted in an `if: always()` step.
@@ -58,3 +64,50 @@ keystore is decoded outside the checkout and deleted in an `if: always()` step.
 `versionName` and `versionCode` come from the `vX.Y.Z` tag. Local defaults in
 `build.gradle` are only for developer builds; CI passes `-PversionCode` and
 `-PversionName`.
+
+## Phase-0 baseline records (stub — absorb in Phase 6 restructure)
+
+Baseline at HEAD `aca7af1` (Gate L: local unit tests, lint, and builds only; no
+instrumented run claimed).
+
+- Counts (de-conflated): `find app/src/main/java -name '*.java'` = 34 files (includes
+  `db/BackupCrypto.java`). Executed unit tests from JUnit XML
+  (`app/build/test-results/testDebugUnitTest/`): 18 suites, 120 tests, 0 failures,
+  0 errors, 0 skipped. Static cross-check (labeled separately, not executed count):
+  `grep -rn '@Test' app/src/test` = 120; `app/src/androidTest` = 2 (not run in Gate L).
+  Lint (`lint-results-debug.xml`): 3 warnings, 0 errors
+  (2x `AndroidGradlePluginVersion`, 1x `NewerVersionAvailable`).
+  Release reproducibility: two clean unsigned `assembleRelease` builds byte-identical
+  (`cmp` exit 0; SHA-256 in Task 1 report). `aapt2 dump badging` on the unsigned
+  release: `in.rahulja.groupingmessages`, versionCode `10801`, versionName `1.8.1`,
+  minSdk `24`, targetSdk `36`, no `application-debuggable`.
+- Dispatch inventory summary (full artifact list in Task 1 report): whole-tree grep
+  `AppExecutors\.|ExecutorService|newSingleThreadExecutor|\.execute\(|\.submit\(`
+  over `app/src/main/java` = 52 lines = 47 `AppExecutors` call sites
+  (`disk` 23, `main` 23, `network` 1) + 5 definition lines in `AppExecutors.java`.
+  DB-touching classification: `disk` DB-touching 21, `disk` non-DB 2, `network`
+  non-DB 1, `main` DB-touching 0, direct DB 0, other-executor DB 0. No `.submit(`
+  sites; the only `.execute(` sites are the two in `AppExecutors.java`.
+- Endpoint record: update check off by default (`key_check_updates`, default
+  `false`). When enabled, `SettingsViewModel` runs on the network executor, opens
+  `R.string.latest_release_url` = `https://github.com/xRahul/GroupingMessages/releases/latest`
+  (`strings.xml:14`), sends HEAD with redirects not followed
+  (`resolveRedirect`, `SettingsViewModel.java:110-120`; 5000 ms connect/read
+  timeouts), reads the `Location` header, and accepts only
+  `https://github.com/xRahul/GroupingMessages/releases/tag/...`
+  (`isTrustedReleaseUrl`, `SettingsViewModel.java:126-136`).
+- API 24 pin (from `.github/workflows/instrumented.yml` as configured): matrix
+  `api-level: [24, 36]`; API 24 leg uses `reactivecircus/android-emulator-runner@v2`
+  with `arch: x86_64`, `disable-animations: true`, script
+  `./gradlew connectedDebugAndroidTest --stacktrace`, on `ubuntu-latest`
+  (40 min timeout, Java 21 temurin). No system image, device profile, cores, or RAM
+  are configured in the workflow (those `with:` keys are absent; action defaults
+  apply and are not pinned in this repo).
+- Settings keys (9 distinct, verified verbatim): `key_version`, `key_developer`,
+  `key_reset_model`, `key_reset_model_delete_cat`, `key_export_db`, `key_import_db`
+  (`SettingsFragment.java:31-36`), `key_check_updates`
+  (`SettingsViewModel.java:30`), `key_similarity_algorithm`, `key_similarity_score`
+  (read as literals in `TrainSms`; all 9 present as `android:key` in `preferences.xml`).
+- Debug APK decision (controller ruling): the debug APK is removed from release
+  assets; `release.yml` no longer builds/copies `app-debug.apk` into `dist/`.
+  Debug channel remains `manual_debug.yml` and `master_debug_release.yml`.

@@ -35,9 +35,12 @@ to the GitHub releases page. It sends no message data. There is no analytics, cr
 reporting, advertising, account, or sync service.
 
 **Backups:** the export/import feature copies the SQLite database through the system
-file picker. The file contains every stored message in plain text. Treat it as
-sensitive: do not put it in cloud storage or send it to anyone you do not trust. An
-encrypted-backup option is planned but is not part of this release.
+file picker. The default export is plaintext and contains every stored message in
+plain text; treat it as sensitive and do not put it in cloud storage or send it to
+anyone you do not trust. A passphrase-protected export is shipped: it writes the
+versioned `GMBK1` AES-256-GCM container implemented in `BackupCrypto.java`
+(PBKDF2-HMAC-SHA256, per-file salt and IV). Plaintext remains the default only
+when no passphrase is supplied.
 
 ## Security properties
 
@@ -54,7 +57,9 @@ encrypted-backup option is planned but is not part of this release.
 
 - The database is not encrypted at rest beyond Android's device encryption. A
   rooted device or an ADB backup can read it.
-- The backup file is plaintext. The user chooses its destination and must protect it.
+- The default backup file is plaintext. The user chooses its destination and must
+  protect it. Passphrase-protected export writes the encrypted `GMBK1`
+  AES-256-GCM container (`BackupCrypto.java`) instead.
 - The update check is opt-in and validates the redirect host, but it still reveals app
   use to GitHub when enabled.
 - The app is not a default SMS handler and does not claim Play Store SMS

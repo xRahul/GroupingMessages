@@ -1,0 +1,6 @@
+1.8.1
+- Maintenance and security fixes
+- Stronger passphrase protection for encrypted backups
+- Safer backup import and database handling
+- Reliability improvements behind the scenes
+- No changes to how you organize your messages

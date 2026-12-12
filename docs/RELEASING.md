@@ -30,7 +30,11 @@ and pushes that change, creates the tag, and then builds it.
 4. Decodes the keystore into `$RUNNER_TEMP/keystore`, signs, verifies the signature,
    checks package/version/no-debuggable/no-testOnly, and deletes the keystore in an
    `if: always()` step.
-5. Uploads the APK and `.sha256` to the GitHub release.
+5. Uploads the signed release APK and its `.sha256` to the GitHub release. No debug
+   APK is uploaded as a release asset (controller ruling, Phase 0: the debug APK
+   was removed from `release.yml` `dist/`). Debug builds remain available through
+   `manual_debug.yml` (manual workflow artifact) and `master_debug_release.yml`
+   (rolling `debug-latest` prerelease).
 
 Nothing is built from the moving `latest` tag. Debug builds use `debug-latest`.
 
