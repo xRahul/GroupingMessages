@@ -51,6 +51,12 @@ import in.rahulja.groupingmessages.db.ConfigDao;
     long lastBatchDate = 0;
     long lastBatchId = -1;
     boolean firstBatch = true;
+    // Previous batch tail for the progress guard: a provider that ignores
+    // selection/sort re-serves the same window; without this check the loop
+    // would re-fetch it forever on the single disk thread.
+    long prevBatchDate = 0;
+    long prevBatchId = -1;
+    boolean hasPrevBatch = false;
     while (true) {
       String selection;
       String[] selectionArgs;
@@ -95,6 +101,11 @@ import in.rahulja.groupingmessages.db.ConfigDao;
 
           long providerId = cursor.getLong(indexId);
           long longDate = cursor.getLong(indexDate);
+          if (batchCount == 0 && hasPrevBatch
+              && (longDate < prevBatchDate
+                  || (longDate == prevBatchDate && providerId <= prevBatchId))) {
+            break;
+          }
           long longPerson = cursor.getLong(indexPerson);
           long longRead = cursor.getLong(indexRead);
           long longSeen = cursor.getLong(indexSeen);
@@ -125,6 +136,9 @@ import in.rahulja.groupingmessages.db.ConfigDao;
       if (batchCount < MAX_SMS_PER_SYNC) {
         break;
       }
+      prevBatchDate = lastBatchDate;
+      prevBatchId = lastBatchId;
+      hasPrevBatch = true;
       firstBatch = false;
     }
 

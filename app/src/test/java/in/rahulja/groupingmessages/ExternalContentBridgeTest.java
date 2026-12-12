@@ -214,6 +214,28 @@ public class ExternalContentBridgeTest {
         }
     }
 
+    // I1: a provider ignoring selection re-serves the same window forever;
+    // the batch loop must break when the new batch head does not advance
+    // past the previous batch tail, returning the window exactly once.
+    @Test(timeout = 20000)
+    public void testGetLatestSmsFromInbox_StickyProviderTerminatesAndStoresWindowOnce() {
+        MockSmsProvider provider = registerSmsProvider();
+        provider.stickyWindow = true;
+        long date = 1700000000000L;
+        for (long id = 1; id <= 501; id++) {
+            provider.addRow(id, date, "body-" + id);
+        }
+
+        Context context = RuntimeEnvironment.getApplication();
+        List<Map<String, String>> result = ExternalContentBridge.getLatestSmsFromInbox(context);
+
+        assertEquals(500, result.size());
+        assertEquals("1", result.get(0).get(DatabaseContract.Sms.KEY_PROVIDER_ID));
+        assertEquals("500", result.get(499).get(DatabaseContract.Sms.KEY_PROVIDER_ID));
+        assertTrue("provider must be re-queried at most twice before the guard stops the loop",
+            provider.queryCount <= 2);
+    }
+
     @Test
     public void testGetLatestSmsFromInbox_NullAddressRowSurvivesSyncPrep() {
         MockSmsProvider provider = registerSmsProvider();
