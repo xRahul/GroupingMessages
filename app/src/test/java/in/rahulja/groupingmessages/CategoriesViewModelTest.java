@@ -7,7 +7,11 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Looper;
 import in.rahulja.groupingmessages.db.AppDatabase;
@@ -28,6 +32,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowContentResolver;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -177,6 +182,31 @@ public class CategoriesViewModelTest {
       assertEquals("1", sms.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
     }
     assertEquals(0, CategoryDao.getCountPerCategory(ctx, newsId));
+  }
+
+  // Simulates READ_SMS revoked after grant: inbox provider throws SecurityException.
+  // VM must still post a completion on main (count 0) so MainActivity hides its
+  // spinner — see MainActivityPermissionTest#revokedPermissionSyncHidesSpinner.
+  public static class ThrowingSmsProvider extends ContentProvider {
+    @Override public boolean onCreate() { return true; }
+    @Override public Cursor query(Uri uri, String[] projection, String selection,
+        String[] selectionArgs, String sortOrder) {
+      throw new SecurityException("permission revoked in test");
+    }
+    @Override public String getType(Uri uri) { return null; }
+    @Override public Uri insert(Uri uri, ContentValues values) { return null; }
+    @Override public int delete(Uri uri, String selection, String[] selectionArgs) { return 0; }
+    @Override public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) { return 0; }
+  }
+
+  @Test
+  public void revokedPermissionHidesSpinner() throws InterruptedException {
+    ShadowContentResolver.registerProviderInternal("sms", new ThrowingSmsProvider());
+    viewModel.syncLatestSms();
+    runPendingWorkToCompletion();
+    assertEquals(Long.valueOf(0L), viewModel.getNewlyAddedSmsCount().getValue());
+    assertNotNull(viewModel.getError().getValue());
+    assertTrue(viewModel.getError().getValue().contains("revoked"));
   }
 
   @Test

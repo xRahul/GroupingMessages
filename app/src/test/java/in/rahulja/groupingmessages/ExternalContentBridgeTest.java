@@ -1,6 +1,7 @@
 package in.rahulja.groupingmessages;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.content.ContentProvider;
 import in.rahulja.groupingmessages.db.AppDatabase;
@@ -188,6 +189,85 @@ public class ExternalContentBridgeTest {
         }
         assertEquals(java.util.Arrays.asList("1", "2", "3"), ids);
         assertEquals(3, ExternalContentBridge.getLatestSmsFromInbox(context).size());
+    }
+
+    // Regression guard: contacts permission revoked at query time degrades to
+    // empty display names, never a crash (S2 graceful path).
+    @Test
+    public void testGetContactNames_PermissionRevokedReturnsEmptyNames() {
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY,
+            new ContentProvider() {
+                @Override public boolean onCreate() { return true; }
+                @Override public Cursor query(Uri uri, String[] projection, String selection,
+                        String[] selectionArgs, String sortOrder) {
+                    throw new SecurityException("contacts permission revoked in test");
+                }
+                @Override public String getType(Uri uri) { return null; }
+                @Override public Uri insert(Uri uri, ContentValues values) { return null; }
+                @Override public int delete(Uri uri, String selection, String[] s) { return 0; }
+                @Override public int update(Uri uri, ContentValues v, String s, String[] a) { return 0; }
+            });
+        Context context = RuntimeEnvironment.getApplication();
+        Set<String> addresses = new HashSet<>();
+        addresses.add("12345");
+        java.util.Map<String, String> result =
+            ExternalContentBridge.getContactNames(context, addresses);
+        assertEquals(1, result.size());
+        assertEquals("", result.get("12345"));
+    }
+
+    // AbstractCursor.moveToNext() is final; throw from getString on the
+    // second row instead (3 getString calls per row in queryContactsBatch).
+    static class ThrowingMidIterationCursor extends MatrixCursor {
+        boolean closed;
+        int reads;
+        ThrowingMidIterationCursor() {
+            super(new String[] {
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+            });
+            addRow(new Object[] {"12345", "12345", "Alice"});
+            addRow(new Object[] {"67890", "67890", "Bob"});
+        }
+        @Override public String getString(int column) {
+            if (++reads > 3) {
+                throw new RuntimeException("mid-iteration boom");
+            }
+            return super.getString(column);
+        }
+        @Override public void close() {
+            closed = true;
+            super.close();
+        }
+    }
+
+    // Regression guard: exception mid-iteration still closes the contacts
+    // cursor (finally-close in ExternalContentBridge.queryContactsBatch).
+    @Test
+    public void testGetContactNames_CursorClosedOnMidIterationException() {
+        final ThrowingMidIterationCursor cursor = new ThrowingMidIterationCursor();
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY,
+            new ContentProvider() {
+                @Override public boolean onCreate() { return true; }
+                @Override public Cursor query(Uri uri, String[] projection, String selection,
+                        String[] selectionArgs, String sortOrder) {
+                    return cursor;
+                }
+                @Override public String getType(Uri uri) { return null; }
+                @Override public Uri insert(Uri uri, ContentValues values) { return null; }
+                @Override public int delete(Uri uri, String selection, String[] s) { return 0; }
+                @Override public int update(Uri uri, ContentValues v, String s, String[] a) { return 0; }
+            });
+        Context context = RuntimeEnvironment.getApplication();
+        Set<String> addresses = new HashSet<>();
+        addresses.add("12345");
+        addresses.add("67890");
+        java.util.Map<String, String> result =
+            ExternalContentBridge.getContactNames(context, addresses);
+        assertTrue(cursor.closed);
+        assertEquals("Alice", result.get("12345"));
+        assertEquals("", result.get("67890"));
     }
 
     @Test

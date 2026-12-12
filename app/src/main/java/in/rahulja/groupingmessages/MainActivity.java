@@ -48,6 +48,9 @@ public class MainActivity extends AppCompatActivity
   private static final String GM_ADD_CAT = "GM/addCat";
 
   private static final int REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS = 124;
+  private static final int REQUEST_CODE_CONTACTS_PERMISSIONS = 125;
+  private static final String PERMISSION_PREFS = "permissions";
+  private static final String KEY_CONTACTS_REQUESTED = "contacts_requested";
   private static final String ONBOARDING_PREFS = "onboarding";
   private static final String KEY_ONBOARDING_DONE = "done";
   private boolean onboardingShowing;
@@ -97,6 +100,7 @@ public class MainActivity extends AppCompatActivity
     categoriesViewModel.getCategories().observe(this, this::onCategoriesLoaded);
     categoriesViewModel.getNewlyAddedSmsCount().observe(this, this::onSmsSyncFinished);
     categoriesViewModel.getAddedCategoryName().observe(this, this::onCategoryAdded);
+    categoriesViewModel.getError().observe(this, this::onViewModelError);
   }
 
   private void onCategoriesLoaded(List<Category> loadedCategories) {
@@ -121,6 +125,16 @@ public class MainActivity extends AppCompatActivity
     }
     hideTitleProgressSpinner();
     categoriesViewModel.consumeNewlyAddedSmsCount();
+  }
+
+  // Spinner hide stays solely in onSmsSyncFinished: the ViewModel posts a
+  // completion (count 0) on sync failure, then this observer only toasts.
+  private void onViewModelError(String message) {
+    if (message == null) {
+      return;
+    }
+    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    categoriesViewModel.consumeError();
   }
 
   private void onCategoryAdded(String addedCategoryName) {
@@ -195,25 +209,20 @@ public class MainActivity extends AppCompatActivity
   }
 
   private void checkAndGetPermissions() {
-    List<String> permissionsNeeded = new ArrayList<>();
+    List<String> permissionsList = new ArrayList<>();
 
-    final List<String> permissionsList = new ArrayList<>();
     if (!addPermission(permissionsList, Manifest.permission.READ_SMS)) {
+      List<String> permissionsNeeded = new ArrayList<>();
       permissionsNeeded.add(getString(R.string.permission_read_sms_entry));
-      // Contacts are a display-name nicety; request them alongside SMS once,
-      // but never block the app on them.
+      // Contacts are a display-name nicety; piggyback on the SMS request
+      // batch, but never block the app on them (see SMS-granted branch).
       addPermission(permissionsList, Manifest.permission.READ_CONTACTS);
-    } else {
-      init();
-      return;
-    }
 
-    Log.d("GM/permNeed", permissionsNeeded.toString());
-    Log.d("GM/permList", permissionsList.toString());
+      Log.d("GM/permNeed", permissionsNeeded.toString());
+      Log.d("GM/permList", permissionsList.toString());
 
-    if (!permissionsList.isEmpty()) {
-      if (!permissionsNeeded.isEmpty()) {
-
+      if (ActivityCompat.shouldShowRequestPermissionRationale(
+          this, Manifest.permission.READ_SMS)) {
         StringBuilder message = new StringBuilder(
             getString(R.string.permission_rationale_prefix));
         message.append(permissionsNeeded.get(0));
@@ -221,37 +230,54 @@ public class MainActivity extends AppCompatActivity
           message.append(getString(R.string.permission_rationale_separator))
               .append(permissionsNeeded.get(i));
         }
-
         showMessageOKCancel(message.toString(),
-            new DialogInterface.OnClickListener() {
-              @Override
-              public void onClick(DialogInterface dialog, int which) {
-                ActivityCompat.requestPermissions(
-                    MainActivity.this,
-                    permissionsList.toArray(new String[0]),
-                    REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS
-                );
-              }
-            }
+            (dialog, which) -> ActivityCompat.requestPermissions(
+                MainActivity.this,
+                permissionsList.toArray(new String[0]),
+                REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS
+            ));
+      } else {
+        ActivityCompat.requestPermissions(
+            this,
+            permissionsList.toArray(new String[0]),
+            REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS
         );
-        return;
       }
+      return;
+    }
+
+    // SMS granted: request contacts independently, no-op if already granted
+    // or requested before (denial must not re-ask on every resume). Init is
+    // deferred to the contacts result, which proceeds either way.
+    List<String> contactsList = new ArrayList<>();
+    if (!addPermission(contactsList, Manifest.permission.READ_CONTACTS)
+        && !isContactsRequestIssued()) {
+      markContactsRequestIssued();
       ActivityCompat.requestPermissions(
           this,
-          permissionsList.toArray(new String[0]),
-          REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS
+          contactsList.toArray(new String[0]),
+          REQUEST_CODE_CONTACTS_PERMISSIONS
       );
       return;
     }
     init();
   }
 
+  private boolean isContactsRequestIssued() {
+    return getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE)
+        .getBoolean(KEY_CONTACTS_REQUESTED, false);
+  }
+
+  private void markContactsRequestIssued() {
+    getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE)
+        .edit().putBoolean(KEY_CONTACTS_REQUESTED, true).apply();
+  }
+
   @SuppressWarnings("BooleanMethodIsAlwaysInverted")
   private boolean addPermission(List<String> permissionsList, String permission) {
     if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
       permissionsList.add(permission);
-      // Check for Rationale Option
-      return ActivityCompat.shouldShowRequestPermissionRationale(this, permission);
+      return false;
     }
     return true;
   }
@@ -261,7 +287,8 @@ public class MainActivity extends AppCompatActivity
     new AlertDialog.Builder(MainActivity.this)
         .setMessage(message)
         .setPositiveButton(R.string.ok, okListener)
-        .setNegativeButton(R.string.cancel, null)
+        // Rationale-cancel is a dead end today; route to recovery instead.
+        .setNegativeButton(R.string.cancel, (dialog, which) -> showPermissionRecovery())
         .create()
         .show();
   }
@@ -413,11 +440,20 @@ public class MainActivity extends AppCompatActivity
       boolean smsGranted = false;
       for (int i = 0; i < permissions.length; i++) {
         if (Manifest.permission.READ_SMS.equals(permissions[i])
+            && i < grantResults.length
             && grantResults[i] == PackageManager.PERMISSION_GRANTED) {
           smsGranted = true;
         }
       }
       if (smsGranted) {
+        init();
+      } else {
+        showPermissionRecovery();
+      }
+    } else if (requestCode == REQUEST_CODE_CONTACTS_PERMISSIONS) {
+      // Contacts only affect display names; SMS import proceeds either way.
+      if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS)
+          == PackageManager.PERMISSION_GRANTED) {
         init();
       } else {
         showPermissionRecovery();

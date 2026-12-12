@@ -1,6 +1,7 @@
 package in.rahulja.groupingmessages.vm;
 
 import android.app.Application;
+import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
@@ -20,6 +21,7 @@ public class CategoriesViewModel extends AndroidViewModel {
 
   private static final long UNKNOWN_CATEGORY_ID = 1L;
   private static final String SMS_COUNT = "sms_count";
+  private static final String TAG = "GM/CategoriesVM";
 
   private final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
   private final MutableLiveData<Map<Long, String>> unreadCountsByCategoryId =
@@ -28,6 +30,7 @@ public class CategoriesViewModel extends AndroidViewModel {
       new MutableLiveData<>();
   private final MutableLiveData<Long> newlyAddedSmsCount = new MutableLiveData<>();
   private final MutableLiveData<String> addedCategoryName = new MutableLiveData<>();
+  private final MutableLiveData<String> error = new MutableLiveData<>();
 
   public CategoriesViewModel(@NonNull Application application) {
     super(application);
@@ -61,6 +64,29 @@ public class CategoriesViewModel extends AndroidViewModel {
     addedCategoryName.setValue(null);
   }
 
+  public LiveData<String> getError() {
+    return error;
+  }
+
+  public void consumeError() {
+    error.setValue(null);
+  }
+
+  // Single boundary: every disk failure lands here on main before completion.
+  private void postError(Throwable t) {
+    Log.e(TAG, "Background categories work failed", t);
+    error.setValue(errorMessage(t));
+  }
+
+  private void runOnDisk(Runnable work) {
+    AppExecutors.disk(work, this::postError);
+  }
+
+  private static String errorMessage(Throwable t) {
+    String message = t.getMessage();
+    return message != null && !message.isEmpty() ? message : t.getClass().getSimpleName();
+  }
+
   public void syncLatestSms() {
 
     Application application = getApplication();
@@ -84,6 +110,11 @@ public class CategoriesViewModel extends AndroidViewModel {
           refresh();
         }
       });
+    }, t -> {
+      // Finally-equivalent completion: post count 0 on main so the spinner
+      // hide site in MainActivity always runs, with error surfaced first.
+      postError(t);
+      newlyAddedSmsCount.setValue(0L);
     });
   }
 
@@ -112,7 +143,7 @@ public class CategoriesViewModel extends AndroidViewModel {
   public void refresh() {
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
+    runOnDisk(() -> {
       List<Category> loadedCategories = loadVisibleCategories(application);
       Map<Long, String> unreadCounts = zeroedCountsFor(loadedCategories);
       Map<Long, String> readCounts = zeroedCountsFor(loadedCategories);
@@ -129,7 +160,7 @@ public class CategoriesViewModel extends AndroidViewModel {
   public void addCategory(String name, int color) {
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
+    runOnDisk(() -> {
       Map<String, String> newCategory = new HashMap<>();
 
       newCategory.put(DatabaseContract.Category.KEY_NAME, name);
@@ -152,7 +183,7 @@ public class CategoriesViewModel extends AndroidViewModel {
     }
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
+    runOnDisk(() -> {
       CategoryDao.deleteCategory(application, categoryId);
       AppExecutors.main(this::refresh);
     });
