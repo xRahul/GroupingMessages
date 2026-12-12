@@ -44,6 +44,18 @@ public final class DatabaseBackup {
   /** Test seam: overrides usable-space reporting during counted import copy. */
   static volatile LongSupplier usableSpaceProbe;
 
+  /**
+   * The candidate was already renamed over the live file (install succeeded)
+   * but reopening the database afterwards failed. Distinct from an import
+   * failure: the backup IS installed, so callers must not report failure or
+   * invite a re-import over it.
+   */
+  public static final class InstalledButCouldNotOpenException extends IOException {
+    public InstalledButCouldNotOpenException(String message, Throwable cause) {
+      super(message, cause);
+    }
+  }
+
   private enum ImportKind {
     PLAIN,
     LEGACY_ENCRYPTED,
@@ -81,6 +93,9 @@ public final class DatabaseBackup {
       copyFile(backupDB, tmp);
       validateBackup(tmp);
       installCandidate(context, tmp, currentDB);
+    } catch (InstalledButCouldNotOpenException e) {
+      Log.e(TAG, "backup installed but could not open: " + e);
+      throw e;
     } catch (IOException e) {
       Log.e(TAG, "import failed: " + e);
       throw e;
@@ -245,6 +260,9 @@ public final class DatabaseBackup {
 
       validateBackup(databaseToInstall);
       installCandidate(context, databaseToInstall, currentDB);
+    } catch (InstalledButCouldNotOpenException e) {
+      Log.e(TAG, "backup installed but could not open: " + e);
+      throw e;
     } catch (IOException e) {
       Log.e(TAG, "import failed: " + e);
       throw e;
@@ -456,7 +474,15 @@ public final class DatabaseBackup {
       deleteIfExists(sidecar(liveDb, SHM_SUFFIX));
       rename(candidate, liveDb);
     }
-    AppDatabase.get(context);
+    // Literal success point is the rename above: from here on the backup is
+    // installed, so a reopen failure is reported distinctly, never as an
+    // import failure.
+    try {
+      AppDatabase.get(context);
+    } catch (RuntimeException e) {
+      throw new InstalledButCouldNotOpenException(
+          "Backup installed but the database could not be opened after install", e);
+    }
   }
 
   private static void checkpoint(SQLiteDatabase db) {

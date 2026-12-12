@@ -701,6 +701,36 @@ public class DatabaseBackupImportTest {
     assertNoImportTemps();
   }
 
+  // I3: after the rename installs the candidate, a reopen failure must be
+  // reported as installed-but-could-not-open, never as a generic import
+  // failure (which would invite re-importing over a good install).
+  @Test
+  public void reopenFailureAfterInstallReportsInstalledButCouldNotOpen() throws Exception {
+    ConfigDao.put(ctx, PROBE_KEY, "imported-value");
+    byte[] plain = exportPlainBytes();
+    ConfigDao.put(ctx, PROBE_KEY, "live");
+    try (org.mockito.MockedStatic<AppDatabase> mocked = org.mockito.Mockito.mockStatic(
+        AppDatabase.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+      mocked.when(() -> AppDatabase.get(
+              org.mockito.ArgumentMatchers.any()))
+          .thenThrow(new android.database.sqlite.SQLiteException("reopen boom"));
+      try {
+        DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(plain), null);
+        fail("reopen failure after install should surface distinctly");
+      } catch (IOException e) {
+        String message = lower(e.getMessage());
+        assertTrue(message, message.contains("installed"));
+        assertTrue(message, message.contains("could not") && message.contains("open"));
+        assertFalse(message, message.contains("import failed"));
+      } catch (RuntimeException e) {
+        fail("reopen failure must not escape as a generic runtime failure: " + e);
+      }
+    }
+    // The candidate really was installed despite the reopen failure.
+    assertLiveProbe("imported-value");
+    assertNoImportTemps();
+  }
+
   @Test
   public void appDatabaseOpenSweepsOrphanImportTemps() throws Exception {
     java.lang.reflect.Field swept =

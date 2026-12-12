@@ -304,9 +304,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         DatabaseBackup.importFrom(appContext, in, passphrase);
       } catch (Exception e) {
         Log.e("GM/importDb", Log.getStackTraceString(e));
+        boolean installedButCouldNotOpen =
+            e instanceof DatabaseBackup.InstalledButCouldNotOpenException;
         AppExecutors.main(() -> {
           if (isAdded()) {
-            Toast.makeText(appContext, R.string.import_db_failed, Toast.LENGTH_SHORT).show();
+            Toast.makeText(appContext,
+                installedButCouldNotOpen
+                    ? R.string.import_db_installed_but_could_not_open
+                    : R.string.import_db_failed,
+                Toast.LENGTH_SHORT).show();
           }
         });
         return;
