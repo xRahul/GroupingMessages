@@ -729,6 +729,73 @@ public class DaoTest {
     assertEquals("0.7", kept.get(DatabaseContract.Sms.KEY_SIM_SCORE));
   }
 
+  // I6: rows whose similar_to referenced the snapshot row must be remapped
+  // to the surviving existing row, mirroring the Task 3 dedupe remap.
+  @Test
+  public void restoreSmsProviderConflictRemapsSimilarToPointingAtSnapshotId() {
+    seedCategory(50L);
+    seedCategory(51L);
+    Map<String, String> existing = smsMap(1000L, "existing body", 51L, 0L, 0.0d);
+    existing.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9201");
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(existing)));
+    String existingId = onlyRowWithProvider("9201").get(DatabaseContract.Sms._ID);
+
+    Map<String, String> dependent = smsMap(2000L, "dependent body", 51L, 424242L, 0.5d);
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(dependent)));
+
+    Map<String, String> snapshot = smsMap(1000L, "snapshot body", 50L, 424242L, 1.0d);
+    snapshot.put(DatabaseContract.Sms._ID, "424242");
+    snapshot.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9201");
+
+    int restored = SmsDao.restoreSms(ctx, Collections.singletonList(snapshot));
+
+    assertEquals(0, restored);
+    Map<String, String> merged = onlyRowWithProvider("9201");
+    assertEquals("50", merged.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+    assertEquals(existingId, merged.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    Map<String, String> remapped = null;
+    for (Map<String, String> row : SmsDao.getAll(ctx)) {
+      if ("dependent body".equals(row.get(DatabaseContract.Sms.KEY_BODY))) {
+        remapped = row;
+      }
+    }
+    assertNotNull(remapped);
+    assertEquals("similar_to must be remapped snapshotId -> existing row id",
+        existingId, remapped.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+  }
+
+  // I6: null category/score in the snapshot must merge as SQL NULL (mirroring
+  // the dedupe path), not throw and roll back the whole restore transaction.
+  @Test
+  public void restoreSmsProviderConflictWithNullTrainedFieldsMergesWithoutRollback() {
+    seedCategory(51L);
+    Map<String, String> existing = smsMap(1000L, "existing body", 51L, 0L, 0.0d);
+    existing.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9202");
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(existing)));
+    String existingId = onlyRowWithProvider("9202").get(DatabaseContract.Sms._ID);
+
+    Map<String, String> snapshot = smsMap(1000L, "snapshot body", 51L, 424243L, 1.0d);
+    snapshot.put(DatabaseContract.Sms._ID, "424243");
+    snapshot.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "9202");
+    snapshot.put(DatabaseContract.Sms.KEY_CATEGORY_ID, null);
+    snapshot.put(DatabaseContract.Sms.KEY_SIM_SCORE, null);
+
+    int restored = SmsDao.restoreSms(ctx, Collections.singletonList(snapshot));
+
+    assertEquals(0, restored);
+    Map<String, String> merged = onlyRowWithProvider("9202");
+    assertEquals(existingId, merged.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    // Map reads coerce SQL NULL to 0, so assert nullness at the DB level.
+    try (android.database.Cursor cursor = AppDatabase.get(ctx).rawQuery(
+        "SELECT category_id, " + DatabaseContract.Sms.KEY_SIM_SCORE + " FROM "
+            + DatabaseContract.Sms.TABLE_NAME + " WHERE " + DatabaseContract.Sms._ID + " = ?",
+        new String[] { existingId })) {
+      assertTrue(cursor.moveToFirst());
+      assertTrue("null snapshot category must merge as SQL NULL", cursor.isNull(0));
+      assertTrue("null snapshot score must merge as SQL NULL", cursor.isNull(1));
+    }
+  }
+
   @Test
   public void restoreSmsReinsertReportsActualInsertedCount() {
     Map<String, String> snapshot = smsMap(2000L, "reinsert body", 1L, 0L, 0.0d);

@@ -142,22 +142,56 @@ public final class SmsDao {
     return similarTo != 0 && similarTo == id;
   }
 
+  private static Long parseLongOrNull(String raw) {
+    if (raw == null || raw.isEmpty()) {
+      return null;
+    }
+    try {
+      return Long.parseLong(raw);
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
   // Task 3 merge rule: only an untrained existing row absorbs the snapshot's
   // trained group; an already self-trained existing row keeps its own group.
+  // Rider (mirroring the dedupe remap in DatabaseHelper): rows whose
+  // similar_to referenced the snapshot row are remapped to the surviving
+  // existing row so no dangling reference keeps pointing at the lost id.
   private static void mergeTrainedGroupOnProviderConflict(SQLiteDatabase db, long[] existing,
       Map<String, String> snapshotRow) {
     long existingId = existing[0];
-    long snapshotId = Long.parseLong(snapshotRow.get(DatabaseContract.Sms._ID));
-    long snapshotSimilarTo = Long.parseLong(snapshotRow.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
-    if (isSelfTrained(existingId, existing[1]) || !isSelfTrained(snapshotId, snapshotSimilarTo)) {
+    Long snapshotId = parseLongOrNull(snapshotRow.get(DatabaseContract.Sms._ID));
+    Long snapshotSimilarTo =
+        parseLongOrNull(snapshotRow.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    if (snapshotId != null && snapshotId != existingId) {
+      ContentValues remap = new ContentValues();
+      remap.put(DatabaseContract.Sms.KEY_SIMILAR_TO, existingId);
+      db.update(
+          DatabaseContract.Sms.TABLE_NAME,
+          remap,
+          DatabaseContract.Sms.KEY_SIMILAR_TO + EQUALS_QUESTION,
+          new String[] { String.valueOf(snapshotId) });
+    }
+    if (snapshotId == null || snapshotSimilarTo == null
+        || isSelfTrained(existingId, existing[1])
+        || !isSelfTrained(snapshotId, snapshotSimilarTo)) {
       return;
     }
     ContentValues values = new ContentValues();
-    values.put(DatabaseContract.Sms.KEY_CATEGORY_ID,
-        Long.parseLong(snapshotRow.get(DatabaseContract.Sms.KEY_CATEGORY_ID)));
+    String categoryId = snapshotRow.get(DatabaseContract.Sms.KEY_CATEGORY_ID);
+    if (categoryId == null || categoryId.isEmpty()) {
+      values.putNull(DatabaseContract.Sms.KEY_CATEGORY_ID);
+    } else {
+      values.put(DatabaseContract.Sms.KEY_CATEGORY_ID, Long.parseLong(categoryId));
+    }
     values.put(DatabaseContract.Sms.KEY_SIMILAR_TO, existingId);
-    values.put(DatabaseContract.Sms.KEY_SIM_SCORE,
-        Double.parseDouble(snapshotRow.get(DatabaseContract.Sms.KEY_SIM_SCORE)));
+    String simScore = snapshotRow.get(DatabaseContract.Sms.KEY_SIM_SCORE);
+    if (simScore == null || simScore.isEmpty()) {
+      values.putNull(DatabaseContract.Sms.KEY_SIM_SCORE);
+    } else {
+      values.put(DatabaseContract.Sms.KEY_SIM_SCORE, Double.parseDouble(simScore));
+    }
     db.update(
         DatabaseContract.Sms.TABLE_NAME,
         values,
