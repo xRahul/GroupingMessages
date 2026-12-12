@@ -1,0 +1,7 @@
+1.8.3
+- More reliable inbox sync for large inboxes, with no duplicate messages
+- Stronger encrypted backups and safer restore, with confirmation before importing an unencrypted backup
+- Swipe-delete undo is more durable and stays available longer
+- Faster lists, search and review of unclassified messages
+- Safety and reliability fixes behind the scenes
+- No changes to how you organize your messages
