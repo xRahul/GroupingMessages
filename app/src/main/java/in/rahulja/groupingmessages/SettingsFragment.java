@@ -12,6 +12,7 @@ import android.text.InputType;
 import android.widget.EditText;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.PreferenceManager;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.lifecycle.ViewModelProvider;
 import android.util.Log;
@@ -50,6 +51,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     registerBackupLaunchers();
+    // Migrate before SeekBar defaults dispatch persists the legacy default.
+    TrainSms.migrateLegacyThreshold(
+        PreferenceManager.getDefaultSharedPreferences(requireContext()));
     setPreferencesFromResource(R.xml.preferences, rootKey);
     initPreferenceView();
     updatePreferenceView();

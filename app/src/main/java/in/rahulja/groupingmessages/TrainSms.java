@@ -85,16 +85,24 @@ import in.rahulja.groupingmessages.model.Sms;
 
   // Per-mode loads never borrow another mode's stored value; the pre-modes
   // single threshold was legacy-semantics, so it migrates to the legacy key
-  // only, on first legacy read, and is then removed.
-  static int thresholdPercentForMode(SharedPreferences prefs, String mode) {
-    String key = thresholdKeyForMode(mode);
-    if (!prefs.contains(key) && SmsCategorizer.MODE_LEGACY_LEVENSHTEIN.equals(mode)
-        && prefs.contains(LEGACY_THRESHOLD_KEY)) {
+  // only and is then removed. Settings runs this before XML defaults are
+  // dispatched (they would otherwise persist the legacy default and orphan
+  // the single value); the lazy legacy read below keeps it as backup.
+  static void migrateLegacyThreshold(SharedPreferences prefs) {
+    String legacyKey = thresholdKeyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
+    if (!prefs.contains(legacyKey) && prefs.contains(LEGACY_THRESHOLD_KEY)) {
       int legacyValue = prefs.getInt(LEGACY_THRESHOLD_KEY,
-          SmsCategorizer.defaultThresholdPercent(mode));
-      prefs.edit().putInt(key, legacyValue).remove(LEGACY_THRESHOLD_KEY).apply();
+          SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
+      prefs.edit().putInt(legacyKey, legacyValue).remove(LEGACY_THRESHOLD_KEY).apply();
     }
-    return prefs.getInt(key, SmsCategorizer.defaultThresholdPercent(mode));
+  }
+
+  static int thresholdPercentForMode(SharedPreferences prefs, String mode) {
+    if (SmsCategorizer.MODE_LEGACY_LEVENSHTEIN.equals(mode)) {
+      migrateLegacyThreshold(prefs);
+    }
+    return prefs.getInt(thresholdKeyForMode(mode),
+        SmsCategorizer.defaultThresholdPercent(mode));
   }
 
   /** Best category suggestion for an unclassified message. */
