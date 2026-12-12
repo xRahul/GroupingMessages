@@ -1,5 +1,6 @@
 package in.rahulja.groupingmessages;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -7,7 +8,16 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Intent;
 import in.rahulja.groupingmessages.db.AppDatabase;
+import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.vm.SmsListViewModel;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -115,5 +125,31 @@ public class SmsActivityExtraParseTest {
     activity.onActivityResult(requestCode("CHANGE_CATEGORY_REQUEST_CODE"),
         Activity.RESULT_OK, result);
     assertFalse(activity.isFinishing());
+  }
+
+  @Test
+  public void contactResolutionRunsOncePerDistinctAddressPerLoad() {
+    List<Sms> loaded = Arrays.asList(
+        new Sms(1L, 1L, 1000L, 1, 0, "+15550000001", "body-a", 0L),
+        new Sms(2L, 1L, 2000L, 1, 0, "+15550000001", "body-b", 0L),
+        new Sms(3L, 1L, 3000L, 1, 0, "+15550000002", "body-c", 0L),
+        new Sms(4L, 1L, 4000L, 1, 0, null, "body-d", 0L));
+    AtomicInteger resolverCalls = new AtomicInteger();
+    AtomicReference<Set<String>> resolvedAddresses = new AtomicReference<>();
+
+    Map<String, String> names = SmsActivity.resolveContactNames(loaded, addresses -> {
+      resolverCalls.incrementAndGet();
+      resolvedAddresses.set(new LinkedHashSet<>(addresses));
+      Map<String, String> fake = new LinkedHashMap<>();
+      for (String address : addresses) {
+        fake.put(address, "name:" + address);
+      }
+      return fake;
+    });
+
+    assertEquals(1, resolverCalls.get());
+    assertEquals(new LinkedHashSet<>(Arrays.asList("+15550000001", "+15550000002")),
+        resolvedAddresses.get());
+    assertEquals(2, names.size());
   }
 }

@@ -25,6 +25,13 @@ public final class SmsDao {
   private static final long INSERT_DUPLICATE = -2L;
   private static final int MAX_SQL_VARIABLES = 900;
 
+  /** Bounded page size for keyset list consumption (SmsListViewModel refresh loop). */
+  public static final int PAGE_SIZE = 200;
+
+  // Keyset order: deterministic across pages even when rows share one date-ms.
+  private static final String KEYSET_SORT_ORDER =
+      DatabaseContract.Sms.KEY_DATE + " DESC, " + DatabaseContract.Sms._ID + " DESC";
+
   private SmsDao() {
   }
 
@@ -207,7 +214,63 @@ public final class SmsDao {
         new String[] { String.valueOf(1) });
   }
 
+  /**
+   * One bounded keyset page of visible rows in a category, newest first
+   * (date DESC, _id DESC). Pass afterId &lt; 0 for the first page; otherwise
+   * only rows strictly after (afterDate, afterId) in that order return, so
+   * concatenated pages are disjoint and union-complete even when rows
+   * share one date-ms. limit &lt;= 0 returns an empty list.
+   */
+  public static List<Sms> getVisibleByCategoryPage(Context context, long categoryId,
+      long afterDate, long afterId, int limit) {
+    if (limit <= 0) {
+      return new ArrayList<>();
+    }
+    List<String> selectionArgs = new ArrayList<>();
+    selectionArgs.add(String.valueOf(categoryId));
+    selectionArgs.add(String.valueOf(1));
+    String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION
+        + " AND " + DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION
+        + keysetClause(afterDate, afterId, selectionArgs);
+    return querySms(context, selection, selectionArgs.toArray(new String[0]),
+        KEYSET_SORT_ORDER, String.valueOf(limit));
+  }
+
+  /** All-categories counterpart of {@link #getVisibleByCategoryPage}. */
+  public static List<Sms> getAllVisiblePage(Context context, long afterDate, long afterId,
+      int limit) {
+    if (limit <= 0) {
+      return new ArrayList<>();
+    }
+    List<String> selectionArgs = new ArrayList<>();
+    selectionArgs.add(String.valueOf(1));
+    String selection = DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION
+        + keysetClause(afterDate, afterId, selectionArgs);
+    return querySms(context, selection, selectionArgs.toArray(new String[0]),
+        KEYSET_SORT_ORDER, String.valueOf(limit));
+  }
+
+  // Appends "AND (date < ? OR (date = ? AND _id < ?))" for follow-up pages.
+  private static String keysetClause(long afterDate, long afterId,
+      List<String> selectionArgs) {
+    if (afterId < 0) {
+      return "";
+    }
+    selectionArgs.add(String.valueOf(afterDate));
+    selectionArgs.add(String.valueOf(afterDate));
+    selectionArgs.add(String.valueOf(afterId));
+    return " AND (" + DatabaseContract.Sms.KEY_DATE + " < ? OR ("
+        + DatabaseContract.Sms.KEY_DATE + " = ? AND "
+        + DatabaseContract.Sms._ID + " < ?))";
+  }
+
   private static List<Sms> querySms(Context context, String selection, String[] selectionArgs) {
+    return querySms(context, selection, selectionArgs,
+        DatabaseContract.Sms.DEFAULT_SORT_ORDER, null);
+  }
+
+  private static List<Sms> querySms(Context context, String selection, String[] selectionArgs,
+      String orderBy, String limit) {
 
     List<Sms> smsList = new ArrayList<>();
     SQLiteDatabase db = AppDatabase.get(context);
@@ -218,7 +281,8 @@ public final class SmsDao {
         selectionArgs,
         null,
         null,
-        DatabaseContract.Sms.DEFAULT_SORT_ORDER
+        orderBy,
+        limit
     )) {
       while (cursor != null && cursor.moveToNext()) {
         smsList.add(Sms.fromCursor(cursor));

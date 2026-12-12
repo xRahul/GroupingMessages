@@ -18,8 +18,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -736,5 +738,103 @@ public class DaoTest {
     assertEquals(1, SmsDao.restoreSms(ctx, Collections.singletonList(snapshot)));
     assertEquals(0, SmsDao.restoreSms(ctx, Collections.singletonList(snapshot)));
     assertEquals(1, SmsDao.getAll(ctx).size());
+  }
+
+  private static Set<Long> typedIds(List<Sms> smsList) {
+    Set<Long> ids = new HashSet<>();
+    for (Sms sms : smsList) {
+      ids.add(sms.getId());
+    }
+    return ids;
+  }
+
+  private static void assertKeysetOrder(List<Sms> rows) {
+    for (int i = 1; i < rows.size(); i++) {
+      Sms prev = rows.get(i - 1);
+      Sms cur = rows.get(i);
+      assertTrue("date DESC, _id DESC violated at " + i,
+          prev.getDate() > cur.getDate()
+              || (prev.getDate() == cur.getDate() && prev.getId() > cur.getId()));
+    }
+  }
+
+  @Test
+  public void keysetCategoryPagesAreDisjointAndUnionComplete() {
+    seedCategory(2L);
+    long[] dates = { 3000L, 3000L, 2000L, 2000L, 2000L, 1000L, 500L };
+    List<Map<String, String>> batch = new ArrayList<>();
+    for (int i = 0; i < dates.length; i++) {
+      batch.add(smsMap(dates[i], "page-body-" + i, 2L, 0L, 0.0d));
+    }
+    SmsDao.storeTrainedInboxSms(ctx, batch);
+    SmsDao.storeTrainedInboxSms(ctx, Arrays.asList(
+        smsMap(2500L, "page-hidden", 2L, 0L, 0.0d),
+        smsMap(2500L, "page-other-cat", 1L, 0L, 0.0d)));
+    for (Map<String, String> row : SmsDao.getAll(ctx)) {
+      if ("page-hidden".equals(row.get(DatabaseContract.Sms.KEY_BODY))) {
+        SmsDao.setVisibility(ctx, Collections.singletonList(
+            Long.parseLong(row.get(DatabaseContract.Sms._ID))), 0);
+      }
+    }
+
+    List<Sms> concatenated = new ArrayList<>();
+    List<Integer> pageSizes = new ArrayList<>();
+    long afterDate = 0L;
+    long afterId = -1L;
+    while (true) {
+      List<Sms> page = SmsDao.getVisibleByCategoryPage(ctx, 2L, afterDate, afterId, 3);
+      assertTrue(page.size() <= 3);
+      if (page.isEmpty()) {
+        break;
+      }
+      pageSizes.add(page.size());
+      concatenated.addAll(page);
+      Sms last = page.get(page.size() - 1);
+      afterDate = last.getDate();
+      afterId = last.getId();
+      if (page.size() < 3) {
+        break;
+      }
+    }
+
+    assertEquals(Arrays.asList(3, 3, 1), pageSizes);
+    assertEquals(typedIds(SmsDao.getVisibleByCategory(ctx, 2L)), typedIds(concatenated));
+    assertEquals(7, concatenated.size());
+    assertKeysetOrder(concatenated);
+    assertTrue(SmsDao.getVisibleByCategoryPage(ctx, 2L, 0L, -1L, 0).isEmpty());
+  }
+
+  @Test
+  public void keysetAllVisiblePagesAreDisjointAndUnionComplete() {
+    seedCategory(2L);
+    SmsDao.storeTrainedInboxSms(ctx, Arrays.asList(
+        smsMap(1000L, "all-a", 1L, 0L, 0.0d),
+        smsMap(2000L, "all-b", 2L, 0L, 0.0d),
+        smsMap(2000L, "all-c", 1L, 0L, 0.0d),
+        smsMap(3000L, "all-d", 2L, 0L, 0.0d)));
+
+    List<Sms> concatenated = new ArrayList<>();
+    List<Integer> pageSizes = new ArrayList<>();
+    long afterDate = 0L;
+    long afterId = -1L;
+    while (true) {
+      List<Sms> page = SmsDao.getAllVisiblePage(ctx, afterDate, afterId, 2);
+      if (page.isEmpty()) {
+        break;
+      }
+      pageSizes.add(page.size());
+      concatenated.addAll(page);
+      Sms last = page.get(page.size() - 1);
+      afterDate = last.getDate();
+      afterId = last.getId();
+      if (page.size() < 2) {
+        break;
+      }
+    }
+
+    assertEquals(Arrays.asList(2, 2), pageSizes);
+    assertEquals(typedIds(SmsDao.getAllVisible(ctx)), typedIds(concatenated));
+    assertEquals(4, concatenated.size());
+    assertKeysetOrder(concatenated);
   }
 }

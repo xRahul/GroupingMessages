@@ -116,6 +116,11 @@ import in.rahulja.groupingmessages.model.Sms;
     }
   }
 
+  /** Receives bounded scoring chunks; return false to stop scoring further chunks. */
+  public interface ChunkListener {
+    boolean onChunk(Map<Long, Suggestion> chunkSuggestions, boolean lastChunk);
+  }
+
   /**
    * Scores messages against the trained exemplars without applying the
    * threshold. Used by the review queue to show the best candidate even when
@@ -123,8 +128,30 @@ import in.rahulja.groupingmessages.model.Sms;
    */
   public static Map<Long, Suggestion> suggestCategories(Context context, List<Sms> smsList) {
     Map<Long, Suggestion> suggestions = new HashMap<>();
+    suggestCategoriesChunked(context, smsList, Integer.MAX_VALUE, (chunk, last) -> {
+      suggestions.putAll(chunk);
+      return true;
+    });
+    return suggestions;
+  }
+
+  /**
+   * Chunked variant of {@link #suggestCategories} (scoring unchanged): the
+   * listener is invoked on the calling thread once per chunk of at most
+   * chunkSize messages (chunkSize &lt;= 0 treated as 1), so a bounded subset
+   * is scored/renderable before the remainder runs. Nothing-to-score cases
+   * deliver one empty chunk with lastChunk=true. Returning false stops
+   * scoring further chunks (stale-load abort).
+   */
+  public static void suggestCategoriesChunked(Context context, List<Sms> smsList,
+      int chunkSize, ChunkListener listener) {
+    if (listener == null) {
+      return;
+    }
+    int size = Math.max(1, chunkSize);
     if (smsList == null || smsList.isEmpty()) {
-      return suggestions;
+      listener.onChunk(new HashMap<>(), true);
+      return;
     }
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
@@ -133,30 +160,38 @@ import in.rahulja.groupingmessages.model.Sms;
 
     List<Map<String, String>> exemplars = cleanListOfSms(SmsDao.getSelfTrained(context), stopWords);
     if (exemplars.isEmpty()) {
-      return suggestions;
+      listener.onChunk(new HashMap<>(), true);
+      return;
     }
 
     SmsCategorizer.Batch batch = SmsCategorizer.Batch.build(
         cleanedTextsOf(exemplars), new ArrayList<>(stopWords), mode);
 
-    for (Sms sms : smsList) {
-      double[] scores = batch.scores(cleanString(sms.getAddress() + " " + sms.getBody(), stopWords));
-      int bestIndex = -1;
-      double bestScore = -1.0;
-      for (int i = 0; i < scores.length; i++) {
-        if (scores[i] > bestScore) {
-          bestIndex = i;
-          bestScore = scores[i];
+    for (int start = 0; start < smsList.size(); ) {
+      int end = (int) Math.min((long) start + size, (long) smsList.size());
+      Map<Long, Suggestion> chunk = new HashMap<>();
+      for (int i = start; i < end; i++) {
+        Sms sms = smsList.get(i);
+        double[] scores = batch.scores(cleanString(sms.getAddress() + " " + sms.getBody(), stopWords));
+        int bestIndex = -1;
+        double bestScore = -1.0;
+        for (int j = 0; j < scores.length; j++) {
+          if (scores[j] > bestScore) {
+            bestIndex = j;
+            bestScore = scores[j];
+          }
+        }
+        if (bestIndex >= 0 && bestScore > 0.0) {
+          String categoryId = exemplars.get(bestIndex)
+              .get(DatabaseContract.Sms.KEY_CATEGORY_ID);
+          chunk.put(sms.getId(), new Suggestion(Long.parseLong(categoryId), bestScore));
         }
       }
-      if (bestIndex >= 0 && bestScore > 0.0) {
-        String categoryId = exemplars.get(bestIndex)
-            .get(DatabaseContract.Sms.KEY_CATEGORY_ID);
-        suggestions.put(sms.getId(),
-            new Suggestion(Long.parseLong(categoryId), bestScore));
+      if (!listener.onChunk(chunk, end >= smsList.size())) {
+        return;
       }
+      start = end;
     }
-    return suggestions;
   }
 
   public static List<Map<String, String>> getTrainedListOfSms(Context context,

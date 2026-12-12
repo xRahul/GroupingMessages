@@ -36,20 +36,24 @@ import in.rahulja.groupingmessages.vm.SmsListViewModel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 public class SmsActivity extends AppCompatActivity {
 
   public static final String CATEGORY_ID = "category_id";
   public static final String EXTRA_REVIEW = "review";
   public static final long ALL_CATEGORIES = SmsListViewModel.ALL_CATEGORIES;
+  private static final String TAG = "GM/SmsActivity";
   private static final int CHANGE_CATEGORY_REQUEST_CODE = 111;
   private static final int BATCH_CATEGORY_REQUEST_CODE = 112;
   private static final long SEARCH_DEBOUNCE_MS = 250L;
+  // Review-queue scoring chunk: first chunk renders a bounded subset while
+  // the remainder keeps scoring on disk (sweep alternatives instrumented).
+  private static final int REVIEW_CHUNK_SIZE = 50;
   public static final long UNKNOWN_CATEGORY_ID = 1L;
 
   private LinearLayoutManager llm;
@@ -67,6 +71,7 @@ public class SmsActivity extends AppCompatActivity {
   private final Handler searchHandler = new Handler(Looper.getMainLooper());
   private final Set<Long> selectedIds = new LinkedHashSet<>();
   private int searchGeneration;
+  private volatile int loadGeneration;
   private ActionMode selectionActionMode;
   private SmsListArrayAdapter smsItemsAdapter;
   private SmsListViewModel smsListViewModel;
@@ -174,37 +179,78 @@ public class SmsActivity extends AppCompatActivity {
     smsListViewModel.refresh(categoryId);
   }
 
+  // Per-load distinct-address cache: each distinct address is resolved once
+  // per load, however many loaded rows share it.
+  static Set<String> distinctAddresses(List<Sms> smsList) {
+    Set<String> addresses = new LinkedHashSet<>();
+    if (smsList != null) {
+      for (Sms sms : smsList) {
+        if (sms != null && sms.getAddress() != null) {
+          addresses.add(sms.getAddress());
+        }
+      }
+    }
+    return addresses;
+  }
+
+  static Map<String, String> resolveContactNames(List<Sms> smsList,
+      Function<Set<String>, Map<String, String>> resolver) {
+    return resolver.apply(distinctAddresses(smsList));
+  }
+
+  private void applyLoadedSms(int generation, List<Sms> loadedSms,
+      Map<String, String> names, Map<Long, String> categories,
+      Map<Long, TrainSms.Suggestion> loadedSuggestions) {
+    if (generation != loadGeneration || isFinishing() || isDestroyed()) {
+      return;
+    }
+    allLoadedSms = loadedSms;
+    contactNames = names;
+    categoryNames = categories;
+    suggestions = loadedSuggestions;
+    requestFilter(true);
+  }
+
   private void onSmsLoaded(List<Sms> loadedSms) {
     if (isFinishing() || isDestroyed()) {
       return;
     }
+    final int generation = ++loadGeneration;
+    // Task 5 boundary: failures route to this handler on the main thread.
     AppExecutors.disk(() -> {
-
-      Set<String> addressSet = new HashSet<>();
-      for (Sms sms : loadedSms) {
-        addressSet.add(sms.getAddress());
-      }
-
-      Map<String, String> resolvedContactNames =
-          ExternalContentBridge.getContactNames(this, addressSet);
-
+      Map<String, String> resolvedContactNames = resolveContactNames(loadedSms,
+          addresses -> ExternalContentBridge.getContactNames(this, addresses));
       Map<Long, String> resolvedCategories = CategoryDao.getVisibleCategoryNameMap(this);
 
-      Map<Long, TrainSms.Suggestion> resolvedSuggestions = reviewMode
-          ? TrainSms.suggestCategories(this, loadedSms)
-          : Collections.emptyMap();
+      if (!reviewMode) {
+        AppExecutors.main(() -> applyLoadedSms(generation, loadedSms,
+            resolvedContactNames, resolvedCategories, Collections.emptyMap()));
+        return;
+      }
 
-      AppExecutors.main(() -> {
-        if (isFinishing() || isDestroyed()) {
-          return;
-        }
-        allLoadedSms = loadedSms;
-        contactNames = resolvedContactNames;
-        categoryNames = resolvedCategories;
-        suggestions = resolvedSuggestions;
-        requestFilter(true);
-      });
-    });
+      // Review queue: each bounded chunk is merged into the retained
+      // suggestions map and rendered on main before the next chunk scores;
+      // a stale generation stops scoring (listener returns false).
+      final boolean[] loadStarted = { false };
+      TrainSms.suggestCategoriesChunked(this, loadedSms, REVIEW_CHUNK_SIZE,
+          (chunk, lastChunk) -> {
+            if (generation != loadGeneration) {
+              return false;
+            }
+            AppExecutors.main(() -> {
+              if (generation != loadGeneration || isFinishing() || isDestroyed()) {
+                return;
+              }
+              Map<Long, TrainSms.Suggestion> merged = loadStarted[0]
+                  ? new HashMap<>(suggestions) : new HashMap<Long, TrainSms.Suggestion>();
+              merged.putAll(chunk);
+              loadStarted[0] = true;
+              applyLoadedSms(generation, loadedSms, resolvedContactNames,
+                  resolvedCategories, merged);
+            });
+            return true;
+          });
+    }, t -> Log.e(TAG, "Review chunk scoring failed", t));
   }
 
   private void onSearchQueryChanged(String query) {

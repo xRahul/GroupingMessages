@@ -454,9 +454,26 @@ public class SmsListViewModel extends AndroidViewModel {
   }
 
   private void refreshList(Application application, long categoryId) {
-    List<Sms> loadedSms = categoryId == ALL_CATEGORIES
-        ? SmsDao.getAllVisible(application)
-        : SmsDao.getVisibleByCategory(application, categoryId);
+    // Bounded consumption of the SmsDao keyset pages: each query is capped
+    // at PAGE_SIZE rows; the full list is still accumulated here because
+    // the LiveData/adapter/search filter consume the whole list (retained
+    // accumulation, see Task 9 report).
+    List<Sms> loadedSms = new ArrayList<>();
+    long afterDate = 0L;
+    long afterId = -1L;
+    while (true) {
+      List<Sms> page = categoryId == ALL_CATEGORIES
+          ? SmsDao.getAllVisiblePage(application, afterDate, afterId, SmsDao.PAGE_SIZE)
+          : SmsDao.getVisibleByCategoryPage(application, categoryId, afterDate, afterId,
+              SmsDao.PAGE_SIZE);
+      loadedSms.addAll(page);
+      if (page.size() < SmsDao.PAGE_SIZE) {
+        break;
+      }
+      Sms last = page.get(page.size() - 1);
+      afterDate = last.getDate();
+      afterId = last.getId();
+    }
     AppExecutors.main(() -> smsList.setValue(loadedSms));
   }
 

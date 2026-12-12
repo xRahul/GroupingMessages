@@ -18,7 +18,9 @@ import in.rahulja.groupingmessages.vm.SmsListViewModel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -289,6 +291,28 @@ public class SmsListViewModelTest {
 
     assertEquals(3, legacyIds.size());
     assertEquals(legacyIds, emittedIds);
+  }
+
+  @Test
+  public void refreshConsumesKeysetPagesAcrossPageBoundary() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "Paged");
+    int total = SmsDao.PAGE_SIZE + 3;
+    List<Map<String, String>> batch = new ArrayList<>();
+    for (int i = 0; i < total; i++) {
+      batch.add(smsMap(1000L + i, "paged-body-" + i, categoryId, 0));
+    }
+    SmsDao.storeTrainedInboxSms(ctx, batch);
+
+    viewModel.refresh(categoryId);
+    runPendingWorkToCompletion();
+
+    List<Sms> emitted = viewModel.getSms(categoryId).getValue();
+    assertNotNull(emitted);
+    assertEquals(total, emitted.size());
+    Set<Long> ids = new HashSet<>();
+    for (Sms sms : emitted) {
+      assertTrue(ids.add(sms.getId()));
+    }
   }
 
   private static List<Map<String, String>> copyOf(List<Map<String, String>> rows) {
