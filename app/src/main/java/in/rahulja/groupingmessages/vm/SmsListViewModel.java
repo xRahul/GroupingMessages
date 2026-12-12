@@ -253,9 +253,6 @@ public class SmsListViewModel extends AndroidViewModel {
       return;
     }
     Application application = getApplication();
-    long createdElapsedMs = SystemClock.elapsedRealtime();
-    long deadlineElapsedMs = createdElapsedMs + UNDO_WINDOW_MS;
-    long deadlineWallMs = System.currentTimeMillis() + UNDO_WINDOW_MS;
     List<Long> ids = Collections.singletonList(sms.getId());
     runOnDisk(() -> {
       try {
@@ -266,6 +263,11 @@ public class SmsListViewModel extends AndroidViewModel {
         }
         SmsDao.deleteSmsByIds(application, ids);
         commitPriorUndoOnDisk();
+        // Deadline captured here, inside the disk task: queue delay behind
+        // other disk work must not consume the user's undo window.
+        long createdElapsedMs = SystemClock.elapsedRealtime();
+        long deadlineElapsedMs = createdElapsedMs + UNDO_WINDOW_MS;
+        long deadlineWallMs = System.currentTimeMillis() + UNDO_WINDOW_MS;
         storeUndoLocked(snapshot, categoryId, createdElapsedMs, deadlineElapsedMs,
             deadlineWallMs);
         refreshList(application, categoryId);

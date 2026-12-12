@@ -597,7 +597,7 @@ public class SmsListViewModelTest {
   }
 
   @Test
-  public void queuedExpiredSwipeDoesNotOfferUndo() throws InterruptedException {
+  public void queuedSwipeUndoWindowStartsWhenDiskTaskRuns() throws InterruptedException {
     long categoryId = CategoryDao.insert(ctx, "News");
     insertSms(1000L, "queued swipe", categoryId);
     Sms sms = smsByBody("queued swipe");
@@ -617,14 +617,18 @@ public class SmsListViewModelTest {
     assertTrue(blockerStarted.await(10, TimeUnit.SECONDS));
 
     vm.swipeDelete(sms, categoryId);
-    // disk queue delay pushes execution past the captured deadline
+    // Queue delay before the disk task runs must not consume the undo
+    // window: the deadline is captured inside the disk task, so advancing
+    // the clock past a call-time deadline changes nothing.
     ShadowSystemClock.advanceBy(4, TimeUnit.SECONDS);
     releaseBlocker.countDown();
     runPendingWorkToCompletion();
 
     assertEquals(0, SmsDao.getAll(ctx).size());
-    assertFalse(vm.hasLiveUndo());
-    assertEquals(null, vm.getPendingUndo().getValue());
+    assertTrue("undo window must start at disk execution, not at call time",
+        vm.hasLiveUndo());
+    assertNotNull(vm.getPendingUndo().getValue());
+    assertTrue(vm.pendingUndoRemainingMs() > 2500L);
   }
 
   @Test
