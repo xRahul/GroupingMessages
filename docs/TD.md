@@ -111,3 +111,56 @@ instrumented run claimed).
 - Debug APK decision (controller ruling): the debug APK is removed from release
   assets; `release.yml` no longer builds/copies `app-debug.apk` into `dist/`.
   Debug channel remains `manual_debug.yml` and `master_debug_release.yml`.
+- Task 10 records (stub — absorb in Phase 6 restructure):
+  - Endpoint actual (unchanged): opt-in `key_check_updates` (default `false`);
+    `SettingsViewModel.fetchLatestVersion` HEADs
+    `R.string.latest_release_url` =
+    `https://github.com/xRahul/GroupingMessages/releases/latest` with redirects
+    not auto-followed, 5000 ms connect/read timeouts
+    (`SettingsViewModel.java:resolveRedirect`).
+  - Allowlist constants (`SettingsViewModel.java`): `ALLOWED_REDIRECT_SCHEME`
+    = `https`, `ALLOWED_REDIRECT_HOST` = `github.com`,
+    `ALLOWED_REDIRECT_PATH_PREFIX` = `/xRahul/GroupingMessages/releases/tag/`,
+    `ALLOWED_UPDATE_ENDPOINT_PATH` =
+    `/xRahul/GroupingMessages/releases/latest`. Enforcement: initial endpoint
+    must pass `isAllowedUpdateEndpoint`; the single manual redirect hop in
+    `resolveRedirect` must pass `isTrustedReleaseUrl` (scheme/host match, no
+    port, no user-info, non-empty tag segment, no `.`/`..` path segments) or
+    it throws `UntrustedRedirectException` → `VersionState.UNTRUSTED_URL`.
+    HTTP status `>= 400` in `resolveRedirect` throws `HttpStatusException` →
+    `VersionState.HTTP_ERROR` (Task 1 observation disposed: `HTTP_ERROR` is
+    now returned; previously declared/handled but never returned).
+  - Popup parent: `AppTheme.PopupOverlay` parent changed in
+    `res/values/styles.xml` from `ThemeOverlay.MaterialComponents.Light` to
+    `ThemeOverlay.MaterialComponents.Dark` (toolbar `app:popupTheme` in
+    `res/layout/tool_bar.xml`), so the popup `colorSurface` resolves dark
+    under the DayNight app theme (oracle: `PopupThemeDarkTest`).
+  - Plaintext import: after file classification in
+    `SettingsFragment.asyncImportDb(Uri)`, a plaintext file requires the
+    modal from `SettingsFragment.plaintextImportWarningBuilder`
+    (`setCancelable(false)`, explicit `R.string.import_plaintext_confirm`,
+    gate `SettingsFragment.requiresPlaintextImportConfirmation`) before
+    `asyncImportDb(uri, null)`; encrypted files keep the passphrase prompt.
+  - Visible swipe equivalents (all delegate to the Task 6 M5 path
+    `SmsListViewModel.swipeDelete`/`restorePendingUndo` via
+    `SmsActivity.onSmsRemovedByUser`): overflow `action_sms_delete` (first
+    visible row, top row as fallback before layout) and
+    `action_sms_undo_delete` (visible only while `hasLiveUndo()`), in
+    `res/menu/menu_sms.xml`; long-press `res/menu/menu_sms_row.xml`
+    Delete/Undo/Select via `SmsActivity.showSmsRowMenu` (Select preserves
+    the prior selection-mode entry). Undo overflow/row items hide when no
+    snapshot lives.
+  - SQLCipher decision: rejected by default for the live DB. Trigger to
+    revisit: a product requirement to protect data at rest on rooted
+    devices (currently an accepted risk, `SECURITY.md` Known limitations).
+    Rationale: Android file-based encryption + app sandbox +
+    `android:allowBackup="false"` protect the DB on a locked device;
+    SQLCipher would change the DB file format, migration, backup/restore,
+    and F-Droid reproducibility (see `docs/AUDIT-2026-11-20.md` at-rest
+    decision). The passphrase-encrypted backup container
+    (`db/BackupCrypto.java`) covers exported files; revisit only as its own
+    migration project with a tested restore path.
+  - Manual remainder: `PlatformInsetsInstrumentedTest` (androidTest) is
+    compile-verified only; API 36 inset/predictive/adaptive execution,
+    Accessibility Scanner, and TalkBack checks are manual-final / CI, never
+    claimed by Gate L.

@@ -53,6 +53,34 @@ when no passphrase is supplied.
   message body or sender, report it as a vulnerability.
 - Database queries use parameterized selections for user-controlled values.
 
+## Update-check endpoint allowlist
+
+The opt-in update check sends a HEAD request to
+`https://github.com/xRahul/GroupingMessages/releases/latest`
+(`R.string.latest_release_url`, `res/values/strings.xml`). Redirects are not
+followed automatically. The initial URL must exactly match the recorded
+endpoint path, and the single redirect `Location` hop is accepted only when
+it matches the code constants in `vm/SettingsViewModel.java`:
+`ALLOWED_REDIRECT_SCHEME` (`https`), `ALLOWED_REDIRECT_HOST` (`github.com`),
+`ALLOWED_REDIRECT_PATH_PREFIX` (`/xRahul/GroupingMessages/releases/tag/`),
+with no port, no user-info, a non-empty tag segment, and no `.`/`..` path
+segments (`isAllowedUpdateEndpoint` / `isTrustedReleaseUrl`, enforced in
+`SettingsViewModel.resolveRedirect`). A non-matching hop aborts the check
+with `VersionState.UNTRUSTED_URL`; an HTTP status of 400 or above aborts
+with `VersionState.HTTP_ERROR`. No other host or scheme is trusted.
+
+## At-rest encryption decision
+
+SQLCipher for the live database is rejected by default. Android file-based
+encryption, the app sandbox, and `android:allowBackup="false"` protect the
+database at rest on a locked device; SQLCipher would change the database
+file format, migration, backup/restore path, and F-Droid reproducibility.
+The shipped passphrase-protected backup container (`db/BackupCrypto.java`)
+covers exported files instead. Revisit this decision only if protecting
+data on rooted devices becomes a product requirement — a rooted device is
+currently an accepted risk (see Known limitations) — and then only as its
+own migration project with a tested restore path.
+
 ## Known limitations
 
 - The database is not encrypted at rest beyond Android's device encryption. A

@@ -31,7 +31,27 @@ public class SettingsViewModel extends AndroidViewModel {
   public static final String PREF_CHECK_UPDATES = "key_check_updates";
   public static final int CONNECT_TIMEOUT_MS = 5000;
   public static final int READ_TIMEOUT_MS = 5000;
-  private static final String RELEASE_HOST = "github.com";
+  public static final String ALLOWED_REDIRECT_SCHEME = "https";
+  public static final String ALLOWED_REDIRECT_HOST = "github.com";
+  public static final String ALLOWED_REDIRECT_PATH_PREFIX =
+      "/xRahul/GroupingMessages/releases/tag/";
+  public static final String ALLOWED_UPDATE_ENDPOINT_PATH =
+      "/xRahul/GroupingMessages/releases/latest";
+
+  static class UntrustedRedirectException extends IOException {
+    UntrustedRedirectException(String message) {
+      super(message);
+    }
+  }
+
+  static class HttpStatusException extends IOException {
+    final int statusCode;
+
+    HttpStatusException(int statusCode) {
+      super("HTTP " + statusCode);
+      this.statusCode = statusCode;
+    }
+  }
 
   private static final String KEY_PENDING_EXPORT_CHOICE = "pending_export_choice";
   private static final String KEY_PENDING_EXPORT_ENCRYPTED = "pending_export_encrypted";
@@ -138,6 +158,10 @@ public class SettingsViewModel extends AndroidViewModel {
     HttpURLConnection connection = null;
     try {
       URL url = new URL(getApplication().getString(R.string.latest_release_url));
+      if (!isAllowedUpdateEndpoint(url.toString())) {
+        latestVersionUrl = null;
+        return VersionState.UNTRUSTED_URL;
+      }
       connection = openConnection(url);
       String secondUrl = resolveRedirect(connection);
       Log.d("GM/updateUrl", secondUrl);
@@ -155,6 +179,14 @@ public class SettingsViewModel extends AndroidViewModel {
       }
       latestVersionUrl = secondUrl;
       return VersionState.OUTDATED;
+    } catch (UntrustedRedirectException e) {
+      Log.e("GM/SettingsViewModel", "version check failed: " + e);
+      latestVersionUrl = null;
+      return VersionState.UNTRUSTED_URL;
+    } catch (HttpStatusException e) {
+      Log.e("GM/SettingsViewModel", "version check failed: " + e);
+      latestVersionUrl = null;
+      return VersionState.HTTP_ERROR;
     } catch (IOException e) {
       Log.e("GM/SettingsViewModel", "version check failed: " + e);
       latestVersionUrl = null;
@@ -174,16 +206,24 @@ public class SettingsViewModel extends AndroidViewModel {
     return (HttpURLConnection) url.openConnection();
   }
 
-  private static String resolveRedirect(HttpURLConnection connection) throws IOException {
+  static String resolveRedirect(HttpURLConnection connection) throws IOException {
     connection.setInstanceFollowRedirects(false);
     connection.setRequestMethod("HEAD");
     connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
     connection.setReadTimeout(READ_TIMEOUT_MS);
+    int statusCode = connection.getResponseCode();
+    if (statusCode >= 400) {
+      throw new HttpStatusException(statusCode);
+    }
     String location = connection.getHeaderField("Location");
     if (location == null || location.isEmpty()) {
       throw new IOException("No redirect location");
     }
-    return String.valueOf(new URL(location));
+    String resolved = String.valueOf(new URL(location));
+    if (!isTrustedReleaseUrl(resolved)) {
+      throw new UntrustedRedirectException("Untrusted redirect: " + resolved);
+    }
+    return resolved;
   }
 
   /**
@@ -193,13 +233,46 @@ public class SettingsViewModel extends AndroidViewModel {
   public static boolean isTrustedReleaseUrl(String url) {
     try {
       URI uri = new URI(url);
-      return "https".equalsIgnoreCase(uri.getScheme())
-          && RELEASE_HOST.equalsIgnoreCase(uri.getHost())
-          && uri.getPath() != null
-          && uri.getPath().startsWith("/xRahul/GroupingMessages/releases/tag/");
+      String path = uri.getPath();
+      return ALLOWED_REDIRECT_SCHEME.equalsIgnoreCase(uri.getScheme())
+          && ALLOWED_REDIRECT_HOST.equalsIgnoreCase(uri.getHost())
+          && uri.getPort() == -1
+          && uri.getUserInfo() == null
+          && path != null
+          && path.startsWith(ALLOWED_REDIRECT_PATH_PREFIX)
+          && path.length() > ALLOWED_REDIRECT_PATH_PREFIX.length()
+          && !hasDotSegment(path);
     } catch (Exception e) {
       return false;
     }
+  }
+
+  /** Initial update-check endpoint (Task 1 record): the recorded /latest URL only. */
+  public static boolean isAllowedUpdateEndpoint(String url) {
+    try {
+      URI uri = new URI(url);
+      String path = uri.getPath();
+      return ALLOWED_REDIRECT_SCHEME.equalsIgnoreCase(uri.getScheme())
+          && ALLOWED_REDIRECT_HOST.equalsIgnoreCase(uri.getHost())
+          && uri.getPort() == -1
+          && uri.getUserInfo() == null
+          && ALLOWED_UPDATE_ENDPOINT_PATH.equals(path)
+          && !hasDotSegment(path);
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  private static boolean hasDotSegment(String path) {
+    if (path == null) {
+      return false;
+    }
+    for (String segment : path.split("/")) {
+      if (".".equals(segment) || "..".equals(segment)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Version label from a release URL, matching legacy summary text. */

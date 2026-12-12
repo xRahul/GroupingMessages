@@ -160,7 +160,9 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
   @Override
   public boolean onLongClick(View view) {
     if (context instanceof SmsActivity) {
-      ((SmsActivity) context).startSelection(sms);
+      // Long-press shows the visible row menu (Delete/Undo/Select); Select
+      // inside it keeps the previous selection-mode entry point.
+      ((SmsActivity) context).showSmsRowMenu(sms, view);
       return true;
     }
     return false;

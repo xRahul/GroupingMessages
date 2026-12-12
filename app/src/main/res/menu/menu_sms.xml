@@ -9,6 +9,17 @@
         app:actionViewClass="androidx.appcompat.widget.SearchView"
         app:showAsAction="always|collapseActionView" />
     <item
+        android:id="@+id/action_sms_delete"
+        android:orderInCategory="20"
+        android:title="@string/delete_first_visible_message"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_sms_undo_delete"
+        android:orderInCategory="30"
+        android:title="@string/undo"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"
         android:orderInCategory="100"

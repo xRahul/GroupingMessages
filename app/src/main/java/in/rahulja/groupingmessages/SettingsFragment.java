@@ -223,6 +223,30 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     builder.show();
   }
 
+  /** Plaintext imports need an explicit post-classification warning confirm. */
+  static boolean requiresPlaintextImportConfirmation(boolean encrypted) {
+    return !encrypted;
+  }
+
+  static AlertDialog.Builder plaintextImportWarningBuilder(Context context,
+      Runnable onConfirm) {
+    return new AlertDialog.Builder(context)
+        .setTitle(R.string.import_plaintext_title)
+        .setMessage(R.string.import_plaintext_warning)
+        .setPositiveButton(R.string.import_plaintext_confirm, (dialog, which) -> {
+          if (onConfirm != null) {
+            onConfirm.run();
+          }
+        })
+        .setNegativeButton(android.R.string.cancel, null)
+        .setCancelable(false);
+  }
+
+  private void promptPlaintextImportConfirmation(Uri uri) {
+    plaintextImportWarningBuilder(requireContext(),
+        () -> asyncImportDb(uri, null)).show();
+  }
+
   private void asyncImportDb(Uri uri) {
     Context appContext = requireContext().getApplicationContext();
     AppExecutors.disk(() -> {
@@ -247,6 +271,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         if (encrypted) {
           promptImportPassphrase(uri);
+        } else if (requiresPlaintextImportConfirmation(encrypted)) {
+          promptPlaintextImportConfirmation(uri);
         } else {
           asyncImportDb(uri, null);
         }

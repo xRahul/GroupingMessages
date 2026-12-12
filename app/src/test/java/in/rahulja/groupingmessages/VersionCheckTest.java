@@ -99,6 +99,54 @@ public class VersionCheckTest {
   }
 
   @Test
+  public void plainHttpRedirectIsUntrusted() {
+    when(connection.getHeaderField("Location"))
+        .thenReturn("http://github.com/xRahul/GroupingMessages/releases/tag/v9.9.9");
+
+    assertEquals(SettingsViewModel.VersionState.UNTRUSTED_URL, viewModel.fetchLatestVersion());
+    assertNull(viewModel.getLatestVersionUrl());
+  }
+
+  @Test
+  public void redirectWithNonStandardPortIsUntrusted() {
+    when(connection.getHeaderField("Location"))
+        .thenReturn("https://github.com:8443/xRahul/GroupingMessages/releases/tag/v9.9.9");
+
+    assertEquals(SettingsViewModel.VersionState.UNTRUSTED_URL, viewModel.fetchLatestVersion());
+    assertNull(viewModel.getLatestVersionUrl());
+  }
+
+  @Test
+  public void redirectWithUserInfoIsUntrusted() {
+    when(connection.getHeaderField("Location"))
+        .thenReturn("https://user@github.com/xRahul/GroupingMessages/releases/tag/v9.9.9");
+
+    assertEquals(SettingsViewModel.VersionState.UNTRUSTED_URL, viewModel.fetchLatestVersion());
+    assertNull(viewModel.getLatestVersionUrl());
+  }
+
+  @Test
+  public void redirectWithDotSegmentIsUntrusted() {
+    when(connection.getHeaderField("Location"))
+        .thenReturn(
+            "https://github.com/xRahul/GroupingMessages/releases/tag/../latest");
+
+    assertEquals(SettingsViewModel.VersionState.UNTRUSTED_URL, viewModel.fetchLatestVersion());
+    assertNull(viewModel.getLatestVersionUrl());
+  }
+
+  @Test
+  public void httpErrorStatusIsHttpErrorNotOutdated() throws Exception {
+    String newerUrl =
+        application.getString(R.string.current_release_url_prefix) + "v9.9.9";
+    when(connection.getHeaderField("Location")).thenReturn(newerUrl);
+    when(connection.getResponseCode()).thenReturn(500);
+
+    assertEquals(SettingsViewModel.VersionState.HTTP_ERROR, viewModel.fetchLatestVersion());
+    assertNull(viewModel.getLatestVersionUrl());
+  }
+
+  @Test
   public void untrustedRedirectIsRejected() {
     when(connection.getHeaderField("Location"))
         .thenReturn("https://evil.example/releases/tag/v9.9.9");

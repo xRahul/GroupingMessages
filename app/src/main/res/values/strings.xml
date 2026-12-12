@@ -38,6 +38,11 @@
     <string name="pref_title_version">Version</string>
     <string name="import_db_title">Import and overwrite the existing database?</string>
     <string name="import_db_warning">Choose a Grouping Messages backup file. Every stored SMS, sender address and category in the current database will be replaced. Encrypted backups ask for their passphrase. Real SMS messages are not affected.</string>
+    <string name="import_plaintext_title">Import plaintext backup?</string>
+    <string name="import_plaintext_warning">This file is NOT encrypted: it contains every stored SMS, sender address and category in plain text. Anyone who gets this file can read everything in it. Only continue if you trust the file and where it is stored. To import an encrypted backup instead, cancel and choose the encrypted file.</string>
+    <string name="import_plaintext_confirm">Import plaintext backup</string>
+    <string name="delete_first_visible_message">Delete first visible message</string>
+    <string name="action_select">Select</string>
     <string name="export_db_title">Export database</string>
     <string name="export_db_warning">A plaintext backup contains every stored SMS and sender address. Set a passphrase on the next screen to encrypt it. Store the file somewhere you trust and delete it when you are done.</string>
     <string name="export_encrypt_title">Encrypt backup?</string>

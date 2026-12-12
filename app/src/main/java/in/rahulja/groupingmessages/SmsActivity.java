@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.ActionMode;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
@@ -357,6 +358,62 @@ public class SmsActivity extends AppCompatActivity {
     smsListViewModel.swipeDelete(sms, categoryId);
   }
 
+  /** Visible swipe equivalent: same pendingRemoval dispatch a swipe uses. */
+  boolean deleteFirstVisibleSms() {
+    if (smsItemsAdapter == null || smsItemsAdapter.getItemCount() == 0) {
+      return false;
+    }
+    int position = llm != null ? llm.findFirstVisibleItemPosition()
+        : RecyclerView.NO_POSITION;
+    if (!SmsListArrayAdapter.isValidPosition(position, smsItemsAdapter.getItemCount())) {
+      position = 0;
+    }
+    smsItemsAdapter.pendingRemoval(position);
+    return true;
+  }
+
+  /** Visible row-delete equivalent: delegates to the exact swipe callback. */
+  void deleteSmsViaVisibleEquivalent(Sms sms) {
+    onSmsRemovedByUser(sms);
+  }
+
+  /** Visible undo equivalent while the durable M5 snapshot lives. */
+  boolean undoVisibleDelete() {
+    if (smsListViewModel == null || !smsListViewModel.hasLiveUndo()) {
+      return false;
+    }
+    smsListViewModel.restorePendingUndo();
+    return true;
+  }
+
+  /** Long-press row menu: Delete/Undo via the M5 path, Select keeps batch mode. */
+  PopupMenu showSmsRowMenu(Sms sms, View anchor) {
+    PopupMenu popup = new PopupMenu(this, anchor);
+    popup.inflate(R.menu.menu_sms_row);
+    MenuItem undoItem = popup.getMenu().findItem(R.id.action_row_sms_undo_delete);
+    if (undoItem != null) {
+      undoItem.setVisible(smsListViewModel != null && smsListViewModel.hasLiveUndo());
+    }
+    popup.setOnMenuItemClickListener(item -> {
+      int id = item.getItemId();
+      if (id == R.id.action_row_sms_delete) {
+        deleteSmsViaVisibleEquivalent(sms);
+        return true;
+      }
+      if (id == R.id.action_row_sms_undo_delete) {
+        undoVisibleDelete();
+        return true;
+      }
+      if (id == R.id.action_row_sms_select) {
+        startSelection(sms);
+        return true;
+      }
+      return false;
+    });
+    popup.show();
+    return popup;
+  }
+
   private void setupActionBar() {
     // set custom toolbar
     Toolbar toolbar = findViewById(R.id.toolbar);
@@ -366,6 +423,15 @@ public class SmsActivity extends AppCompatActivity {
   @Override
   public boolean onPrepareOptionsMenu(Menu menu) {
     super.onPrepareOptionsMenu(menu);
+    MenuItem undoItem = menu.findItem(R.id.action_sms_undo_delete);
+    if (undoItem != null) {
+      undoItem.setVisible(smsListViewModel != null && smsListViewModel.hasLiveUndo());
+    }
+    MenuItem deleteItem = menu.findItem(R.id.action_sms_delete);
+    if (deleteItem != null) {
+      deleteItem.setEnabled(smsItemsAdapter != null
+          && smsItemsAdapter.getItemCount() > 0);
+    }
     // Return true to show menu
     return true;
   }
@@ -609,6 +675,14 @@ public class SmsActivity extends AppCompatActivity {
     // as you specify a parent activity in AndroidManifest.xml.
     int id = item.getItemId();
 
+    if (id == R.id.action_sms_delete) {
+      deleteFirstVisibleSms();
+      return true;
+    }
+    if (id == R.id.action_sms_undo_delete) {
+      undoVisibleDelete();
+      return true;
+    }
     //noinspection SimplifiableIfStatement
     if (id == R.id.action_settings) {
       Intent settingsIntent = new Intent(this, SettingsActivity.class);
