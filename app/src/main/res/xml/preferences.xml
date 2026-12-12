@@ -15,9 +15,42 @@
         <androidx.preference.SeekBarPreference
             android:defaultValue="25"
             android:enabled="true"
-            android:key="key_similarity_score"
+            android:key="key_similarity_score_balanced"
             android:summary="@string/pref_summary_similarity_score"
-            android:title="@string/pref_title_similarity_score"
+            android:title="@string/pref_title_similarity_score_balanced"
+            android:max="100"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="true" />
+
+        <androidx.preference.SeekBarPreference
+            android:defaultValue="25"
+            android:enabled="true"
+            android:key="key_similarity_score_wordsOnly"
+            android:summary="@string/pref_summary_similarity_score"
+            android:title="@string/pref_title_similarity_score_words_only"
+            android:max="100"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="true" />
+
+        <androidx.preference.SeekBarPreference
+            android:defaultValue="25"
+            android:enabled="true"
+            android:key="key_similarity_score_charactersOnly"
+            android:summary="@string/pref_summary_similarity_score"
+            android:title="@string/pref_title_similarity_score_characters_only"
+            android:max="100"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="true" />
+
+        <androidx.preference.SeekBarPreference
+            android:defaultValue="80"
+            android:enabled="true"
+            android:key="key_similarity_score_legacyLevenshtein"
+            android:summary="@string/pref_summary_similarity_score"
+            android:title="@string/pref_title_similarity_score_legacy_levenshtein"
             android:max="100"
             app:min="0"
             app:seekBarIncrement="1"

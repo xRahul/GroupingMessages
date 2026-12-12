@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import in.rahulja.groupingmessages.DatabaseContract;
 import in.rahulja.groupingmessages.ExternalContentBridge;
+import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.TrainSms;
 import in.rahulja.groupingmessages.db.CategoryDao;
 import in.rahulja.groupingmessages.db.SmsDao;
@@ -170,7 +171,13 @@ public class CategoriesViewModel extends AndroidViewModel {
       Boolean categoryAdded = CategoryDao.addCategory(application, newCategory);
 
       AppExecutors.main(() -> {
-        addedCategoryName.setValue(Boolean.TRUE.equals(categoryAdded) ? name : null);
+        if (Boolean.TRUE.equals(categoryAdded)) {
+          addedCategoryName.setValue(name);
+        } else {
+          // Insert returned -1 without throwing; surface it on the existing
+          // error channel instead of silently dropping the category.
+          error.setValue(application.getString(R.string.failed_to_add_category, name));
+        }
         refresh();
       });
     });

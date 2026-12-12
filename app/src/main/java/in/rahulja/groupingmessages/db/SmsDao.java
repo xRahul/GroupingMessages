@@ -297,10 +297,22 @@ public final class SmsDao {
     return numSmsStored;
   }
 
-  public static long storeReTrainedSms(Context context,
+  /** Updated rows plus rows skipped because their id no longer exists. */
+  public static final class RetrainResult {
+    public final long updatedCount;
+    public final long skippedCount;
+
+    RetrainResult(long updatedCount, long skippedCount) {
+      this.updatedCount = updatedCount;
+      this.skippedCount = skippedCount;
+    }
+  }
+
+  public static RetrainResult storeReTrainedSms(Context context,
       List<Map<String, String>> retrainedSmsList) {
 
     long numSmsUpdated = 0;
+    long numSmsSkipped = 0;
 
     SQLiteDatabase localDb = AppDatabase.get(context);
     localDb.beginTransaction();
@@ -311,6 +323,8 @@ public final class SmsDao {
 
         if (updateSmsRowId > 0) {
           numSmsUpdated += 1;
+        } else {
+          numSmsSkipped += 1;
         }
       }
       localDb.setTransactionSuccessful();
@@ -318,7 +332,7 @@ public final class SmsDao {
       localDb.endTransaction();
     }
 
-    return numSmsUpdated;
+    return new RetrainResult(numSmsUpdated, numSmsSkipped);
   }
 
   public static void updateSmsData(Context context, Map<String, String> sms) {

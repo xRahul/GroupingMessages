@@ -419,12 +419,38 @@ public class DaoTest {
       retrained.add(sms);
     }
 
-    assertEquals(retrained.size(), SmsDao.storeReTrainedSms(ctx, retrained));
+    SmsDao.RetrainResult result = SmsDao.storeReTrainedSms(ctx, retrained);
+    assertEquals(retrained.size(), result.updatedCount);
+    assertEquals(0L, result.skippedCount);
 
     for (Map<String, String> sms : SmsDao.getAll(ctx)) {
       assertEquals(0.95f, Float.parseFloat(
           sms.get(DatabaseContract.Sms.KEY_SIM_SCORE)), 1e-6f);
     }
+  }
+
+  @Test
+  public void storeReTrainedSmsReportsUpdatedAndSkippedForStaleIds() {
+    SmsDao.storeTrainedInboxSms(ctx, Arrays.asList(
+        smsMap(1000L, "alpha", 1L, 0L, 0.0d),
+        smsMap(2000L, "beta", 1L, 0L, 0.0d)
+    ));
+
+    List<Map<String, String>> all = SmsDao.getAll(ctx);
+    Map<String, String> valid = all.get(0);
+    valid.put(DatabaseContract.Sms.KEY_SIM_SCORE, "0.95");
+    Map<String, String> stale = new HashMap<>(all.get(1));
+    stale.put(DatabaseContract.Sms._ID, "999999");
+    stale.put(DatabaseContract.Sms.KEY_SIM_SCORE, "0.95");
+
+    SmsDao.RetrainResult result = SmsDao.storeReTrainedSms(
+        ctx, Arrays.asList(valid, stale));
+
+    assertEquals(1L, result.updatedCount);
+    assertEquals(1L, result.skippedCount);
+    assertEquals(0.95f, Float.parseFloat(SmsDao.getById(
+        ctx, Long.parseLong(valid.get(DatabaseContract.Sms._ID)))
+        .get(DatabaseContract.Sms.KEY_SIM_SCORE)), 1e-6f);
   }
 
   @Test

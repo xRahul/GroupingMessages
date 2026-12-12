@@ -96,11 +96,12 @@ public class SmsActivity extends AppCompatActivity {
     emptySearchView = findViewById(R.id.empty_sms_search_view);
 
     String categoryIdExtra = getIntent().getStringExtra(CATEGORY_ID);
-    if (categoryIdExtra == null) {
+    Long parsedCategoryId = parseLongOrNull(categoryIdExtra);
+    if (parsedCategoryId == null) {
       finish();
       return;
     }
-    categoryId = Long.parseLong(categoryIdExtra);
+    categoryId = parsedCategoryId;
     reviewMode = getIntent().getBooleanExtra(EXTRA_REVIEW, false);
     if (reviewMode) {
       setTitle(R.string.review_unclassified);
@@ -587,40 +588,70 @@ public class SmsActivity extends AppCompatActivity {
     }
   }
 
+  // Same defensive pattern as the former SMS_ID try/catch: missing or
+  // non-numeric extras yield null instead of crashing the activity.
+  private static Long parseLongOrNull(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    try {
+      return Long.parseLong(raw);
+    } catch (NumberFormatException ignored) {
+      return null;
+    }
+  }
+
+  private static Integer parseIntOrNull(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    try {
+      return Integer.parseInt(raw);
+    } catch (NumberFormatException ignored) {
+      return null;
+    }
+  }
+
   @Override
   public void onActivityResult(int requestCode, int resultCode, Intent receivedIntent) {
     super.onActivityResult(requestCode, resultCode, receivedIntent);
     if (requestCode == BATCH_CATEGORY_REQUEST_CODE && resultCode == RESULT_OK
         && receivedIntent != null) {
       String newCategory = receivedIntent.getStringExtra(CATEGORY_ID);
-      if (newCategory != null) {
+      Long newCategoryId = parseLongOrNull(newCategory);
+      if (newCategoryId != null) {
         smsListViewModel.moveToCategory(new ArrayList<>(selectedIds),
-            Long.parseLong(newCategory));
+            newCategoryId);
         smsListViewModel.refresh(categoryId);
         finishSelection();
       }
       return;
     }
     if (requestCode == CHANGE_CATEGORY_REQUEST_CODE && resultCode == RESULT_OK && receivedIntent != null) {
-      final long newCategoryId = Long.parseLong(
-          receivedIntent.getStringExtra(CATEGORY_ID)
-      );
+      Long parsedNewCategoryId = parseLongOrNull(
+          receivedIntent.getStringExtra(CATEGORY_ID));
+      if (parsedNewCategoryId == null) {
+        return;
+      }
+      final long newCategoryId = parsedNewCategoryId;
       if (receivedIntent.getExtras() != null) {
         Log.d("GM/choseCat", receivedIntent.getExtras().toString());
       }
 
       long smsId = 0L;
       if (receivedIntent.hasExtra(ChangeCategoryActivity.SMS_ID)) {
-        try {
-          smsId = Long.parseLong(receivedIntent.getStringExtra(ChangeCategoryActivity.SMS_ID));
-        } catch (NumberFormatException ignored) {
+        Long parsedSmsId = parseLongOrNull(
+            receivedIntent.getStringExtra(ChangeCategoryActivity.SMS_ID));
+        if (parsedSmsId != null) {
+          smsId = parsedSmsId;
         }
       }
       if (smsId == 0L && receivedIntent.hasExtra("sms_list_position")) {
-        final int smsListPosition = Integer.parseInt(
-            receivedIntent.getStringExtra("sms_list_position")
-        );
-        if (currentSms != null && smsListPosition < currentSms.size()) {
+        Integer parsedPosition = parseIntOrNull(
+            receivedIntent.getStringExtra("sms_list_position"));
+        final int smsListPosition = parsedPosition == null ? -1 : parsedPosition;
+        if (currentSms != null && smsListPosition >= 0
+            && smsListPosition < currentSms.size()) {
           smsId = currentSms.get(smsListPosition).getId();
         }
       }
@@ -674,7 +705,7 @@ public class SmsActivity extends AppCompatActivity {
         trainedSms
     );
 
-    final long numRetrainedSms = SmsDao.storeReTrainedSms(
+    final SmsDao.RetrainResult retrainResult = SmsDao.storeReTrainedSms(
         getBaseContext(),
         retrainedSmsList
     );
@@ -685,7 +716,10 @@ public class SmsActivity extends AppCompatActivity {
       }
       Toast.makeText(
           getBaseContext(),
-          getString(R.string.trained_sms_count, numRetrainedSms),
+          retrainResult.skippedCount > 0
+              ? getString(R.string.trained_sms_count_with_skipped,
+                  retrainResult.updatedCount, retrainResult.skippedCount)
+              : getString(R.string.trained_sms_count, retrainResult.updatedCount),
           Toast.LENGTH_SHORT
       ).show();
       hideTitleProgressSpinner();

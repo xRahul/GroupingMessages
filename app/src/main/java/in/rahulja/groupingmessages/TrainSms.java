@@ -23,6 +23,8 @@ import in.rahulja.groupingmessages.model.Sms;
 @SuppressWarnings("WeakerAccess") public class TrainSms {
 
   private static final String CLEAN_SMS = DatabaseContract.Sms.KEY_CLEANED_SMS;
+  private static final String ALGORITHM_KEY = "key_similarity_algorithm";
+  static final String LEGACY_THRESHOLD_KEY = "key_similarity_score";
   private static final Set<String> DEFAULT_STOP_WORDS = new HashSet<>(Arrays.asList(
       "without", "see", "unless", "due", "also", "must", "might", "like", "will", "may", "can",
       "much", "every", "the", "in", "other", "this", "the", "many", "any", "an", "or", "for", "in",
@@ -77,6 +79,24 @@ import in.rahulja.groupingmessages.model.Sms;
     return words;
   }
 
+  static String thresholdKeyForMode(String mode) {
+    return LEGACY_THRESHOLD_KEY + "_" + mode;
+  }
+
+  // Per-mode loads never borrow another mode's stored value; the pre-modes
+  // single threshold was legacy-semantics, so it migrates to the legacy key
+  // only, on first legacy read, and is then removed.
+  static int thresholdPercentForMode(SharedPreferences prefs, String mode) {
+    String key = thresholdKeyForMode(mode);
+    if (!prefs.contains(key) && SmsCategorizer.MODE_LEGACY_LEVENSHTEIN.equals(mode)
+        && prefs.contains(LEGACY_THRESHOLD_KEY)) {
+      int legacyValue = prefs.getInt(LEGACY_THRESHOLD_KEY,
+          SmsCategorizer.defaultThresholdPercent(mode));
+      prefs.edit().putInt(key, legacyValue).remove(LEGACY_THRESHOLD_KEY).apply();
+    }
+    return prefs.getInt(key, SmsCategorizer.defaultThresholdPercent(mode));
+  }
+
   /** Best category suggestion for an unclassified message. */
   public static final class Suggestion {
     public final long categoryId;
@@ -100,7 +120,7 @@ import in.rahulja.groupingmessages.model.Sms;
     }
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
+    String mode = SmsCategorizer.resolveMode(prefs.getString(ALGORITHM_KEY, null));
     Set<String> stopWords = getStopWords(context);
 
     List<Map<String, String>> exemplars = cleanListOfSms(SmsDao.getSelfTrained(context), stopWords);
@@ -137,9 +157,8 @@ import in.rahulja.groupingmessages.model.Sms;
     List<Map<String, String>> trainedLatestSmsList = new ArrayList<>();
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
-    double limitSimScore = prefs.getInt("key_similarity_score",
-        SmsCategorizer.defaultThresholdPercent(mode)) / (double) 100;
+    String mode = SmsCategorizer.resolveMode(prefs.getString(ALGORITHM_KEY, null));
+    double limitSimScore = thresholdPercentForMode(prefs, mode) / (double) 100;
     Set<String> stopWords = getStopWords(context);
 
     List<Map<String, String>> cleanedSmsListToTrain = cleanListOfSms(smsListToTrain, stopWords);
@@ -302,9 +321,8 @@ import in.rahulja.groupingmessages.model.Sms;
     List<Map<String, String>> reTrainedSmsList = new ArrayList<>();
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
-    double limitSimScore = prefs.getInt("key_similarity_score",
-        SmsCategorizer.defaultThresholdPercent(mode)) / (double) 100;
+    String mode = SmsCategorizer.resolveMode(prefs.getString(ALGORITHM_KEY, null));
+    double limitSimScore = thresholdPercentForMode(prefs, mode) / (double) 100;
     Set<String> stopWords = getStopWords(context);
 
     List<Map<String, String>> cleanedAllSms = cleanListOfSms(allSms, stopWords);

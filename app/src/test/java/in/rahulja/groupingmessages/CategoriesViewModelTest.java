@@ -162,6 +162,24 @@ public class CategoriesViewModelTest {
   }
 
   @Test
+  public void addCategoryInsertFailureSurfacesErrorInsteadOfSilentFailure()
+      throws InterruptedException {
+    // Category names have no UNIQUE constraint; a BEFORE INSERT trigger with
+    // RAISE(ABORT) makes db.insert return -1, so CategoryDao.addCategory
+    // returns false without throwing (the silent path).
+    AppDatabase.get(ctx).execSQL("CREATE TRIGGER fail_cat_insert BEFORE INSERT ON category "
+        + "BEGIN SELECT RAISE(ABORT, 'forced insert failure'); END");
+
+    viewModel.addCategory("News", Color.RED);
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+
+    assertEquals(null, viewModel.getAddedCategoryName().getValue());
+    assertNotNull(viewModel.getError().getValue());
+    assertTrue(viewModel.getError().getValue().contains("News"));
+  }
+
+  @Test
   public void deleteCategoryRemovesFromListAndCascadesSmsToUnknown()
       throws InterruptedException {
     long newsId = CategoryDao.insert(ctx, "News");
