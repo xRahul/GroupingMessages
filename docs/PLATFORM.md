@@ -6,19 +6,19 @@
 
 ## Why this file exists
 
-Android 17 (API 37) changes how SMS one-time passwords (OTP) are exposed (build.gradle:targetSdkVersion) to apps that are not the default SMS handler.
+Android 17 changes how SMS one-time passwords (OTP) are exposed to apps that are not the default SMS handler.
 That directly affects a categorizer that reads the inbox. This file
 records the decision, the constraints, and the checks to run before
 changing `targetSdk`.
 
 ## Current decision
 
-**Stay on `targetSdk 36` until Google publishes the next Play requirement, or a dependency forces 37** (build.gradle:targetSdkVersion).
-Test the app on an API 37 emulator now (build.gradle:targetSdkVersion). Do not bump `targetSdk` as a routine
+**Stay on `targetSdk 36` until Google publishes the next Play requirement, or a dependency forces a bump** (build.gradle:targetSdkVersion).
+Test the app on an Android 17 emulator now. Do not bump `targetSdk` as a routine
 dependency upgrade.
 
 This is a product decision, not a build limitation: the current AGP
-supports API 37 (build.gradle:targetSdkVersion).
+supports Android 17.
 
 ## Android 17 OTP rules
 
@@ -35,12 +35,12 @@ apps, regardless of target API level** (build.gradle:targetSdkVersion).
 
 Source: <https://developer.android.com/about/versions/17/behavior-changes-all>
 
-### Standard SMS OTP: apps targeting 37+ (build.gradle:targetSdkVersion)
+### Standard SMS OTP: apps targeting Android 17 or later
 
 Android is extending the same protection to standard SMS messages
 containing an OTP (messages that do not use the WebOTP or SMS Retriever
-formats). For most apps **targeting Android 17 (API level 37) or
-higher** (build.gradle:targetSdkVersion), those messages do not become
+formats). For most apps **targeting Android 17 or later**, those
+messages do not become
 available until three hours after receipt. The `SMS_RECEIVED_ACTION`
 broadcast is withheld and SMS provider queries are filtered during the
 delay.
@@ -57,7 +57,7 @@ Source: <https://developer.android.com/about/versions/17/behavior-changes-17>
 - On API 36 (build.gradle:targetSdkVersion), standard bank/OTP SMS are
   not subject to the new standard-SMS delay, but WebOTP-format messages
   may be filtered for three hours.
-- On API 37 (build.gradle:targetSdkVersion), standard OTP messages may
+- On Android 17, standard OTP messages may
   arrive up to three hours late. Do not promise "instant OTP
   categorization" in the README, store listing, or UI.
 - A user who needs instant OTP handling should use the default SMS app;
@@ -68,15 +68,14 @@ Source: <https://developer.android.com/about/versions/17/behavior-changes-17>
 - From **31 August 2026**, new apps and updates must target **API 36** (build.gradle:targetSdkVersion).
   Source: <https://developer.android.com/google/play/requirements/target-sdk>
 - No 2027 deadline was published on that page as of 2026-11-21. Do not
-  invent a date; re-check before planning the 37 migration
-  (build.gradle:targetSdkVersion).
+  invent a date; re-check before planning that migration.
 - The app does not target Google Play (SMS-permission policy). The
   deadline still sets the ecosystem baseline for F-Droid and Izzy
   builds.
 
-## API 37 smoke checklist (build.gradle:targetSdkVersion)
+## Android 17 smoke checklist
 
-Run these on an API 37 emulator or device before any `targetSdk 37` change (build.gradle:targetSdkVersion):
+Run these on an Android 17 emulator or device before any target bump:
 
 - [ ] Fresh install, grant `READ_SMS`, import an inbox, open a category.
 - [ ] Edge-to-edge: toolbars, lists, FAB, and dialogs do not overlap
@@ -89,26 +88,19 @@ Run these on an API 37 emulator or device before any `targetSdk 37` change (buil
 - [ ] If notifications ship: `POST_NOTIFICATIONS` runtime request and
   channels work; denial does not break core flows.
 - [ ] OTP behaviour: send a standard OTP-format SMS and a WebOTP-format
-  SMS; record when each becomes visible. On target 37
-  (build.gradle:targetSdkVersion), expect the three-hour delay for
-  standard OTP.
+  SMS; record when each becomes visible. On an Android 17 target,
+  expect the three-hour delay for standard OTP.
 - [ ] Existing API 24 (build.gradle:minSdkVersion) and API 36
   (build.gradle:targetSdkVersion) instrumented tests still pass.
 
-Suggested commands (adjust the AVD name):
-
-```bash
-sdkmanager "platforms;android-37" "system-images;android-37;google_apis;x86_64"
-avdmanager create avd -n api37 -k "system-images;android-37;google_apis;x86_64"
-emulator -avd api37
-./gradlew connectedDebugAndroidTest
-```
+Create an Android 17 AVD, then run the instrumented tests via
+[README Building](../README.md#building) (sole build-command owner).
 
 ## Trigger to revisit
 
 Revisit this decision when any of the following happens:
 
-1. Google publishes a Play deadline that requires API 37 (build.gradle:targetSdkVersion).
+1. Google publishes a Play deadline that requires Android 17.
 2. A dependency or SDK upgrade stops working on `compileSdk 36` (build.gradle:compileSdkVersion).
 3. The project decides to accept the OTP delay and document it in the
    store listing and onboarding.

@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<activity android:name=".MainActivity" android:exported="true" />
+<activity android:name=".SettingsActivity" android:exported="false" />
+</manifest>

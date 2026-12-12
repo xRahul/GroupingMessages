@@ -117,10 +117,12 @@ Everything below runs locally. Entry points:
 
 ### Threshold & fallback
 
-- The `key_similarity_score` preference stores a percent (0–100). Default depends on
-  mode (`defaultThresholdPercent`): **25%** for balanced-family modes (hybrid scores) (TrainSms.java:defaultThresholdPercent)
-  live on a lower absolute scale than whole-string similarity), **80%** for (TrainSms.java:defaultThresholdPercent)
-  `legacyLevenshtein` (the historical default) (TrainSms.java:defaultThresholdPercent).
+- Per-mode threshold preferences (`key_similarity_score_balanced`,
+  `key_similarity_score_wordsOnly`, `key_similarity_score_charactersOnly`,
+  `key_similarity_score_legacyLevenshtein`) store a percent. The bare
+  `key_similarity_score` is migration-only (legacy single threshold; see
+  TrainSms migration), not a preference key. Default depends on mode:
+  **25%** for balanced-family modes (hybrid scores live on a lower absolute scale than whole-string similarity) (app/src/main/java/in/rahulja/groupingmessages/classify/SmsCategorizer.java:defaultThresholdPercent), **80%** for `legacyLevenshtein` (the historical default) (app/src/main/java/in/rahulja/groupingmessages/classify/SmsCategorizer.java:defaultThresholdPercent).
 - A new SMS takes its best-scoring exemplar's category if the score ≥ threshold;
   ties go to the first exemplar in pipeline order. Otherwise it falls back to the
   built-in **Unknown category (id 1)** with `similar_to = 0`, `sim_score = 0`.

@@ -55,11 +55,16 @@ The final-tree dispatch inventory behind this invariant is recorded in
 
 `SmsCategorizer` scores on-device; `TrainSms` applies corrections.
 Similarity mode and threshold are per-mode preferences, not one shared
-value: `key_similarity_algorithm` selects the mode, and the threshold keys
-are `key_similarity_score` (legacy),
-`key_similarity_score_balanced`, `key_similarity_score_words`,
-`key_similarity_score_characters`, and `key_similarity_score_legacy`
-(all present in `app/src/main/res/xml/preferences.xml:key_similarity_score`).
+value: `key_similarity_algorithm` selects the mode, and the per-mode
+threshold keys are `key_similarity_score_balanced`,
+`key_similarity_score_wordsOnly`, `key_similarity_score_charactersOnly`,
+and `key_similarity_score_legacyLevenshtein` — all four are `android:key`ed
+in preferences
+(app/src/main/res/xml/preferences.xml:key_similarity_score_wordsOnly).
+The bare `key_similarity_score` is **migration-only** (the legacy single
+threshold, read and removed by `TrainSms.migrateLegacyThreshold`); it is
+not an `android:key` in preferences
+(app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:LEGACY_THRESHOLD_KEY).
 A legacy single stored threshold migrates to the legacy-mode key only
 before defaults dispatch. Review scoring is chunked: at most the chunk
 size is scored per listener call, and the first chunk renders before the
@@ -180,28 +185,17 @@ Baseline facts absorbed from the Phase-0 stub and later task records;
 counts below are re-derived by formula on the final tree, not copied.
 
 - Java sources: 34 files by formula `find app/src/main/java -name '*.java' | wc -l` (app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:MainActivity).
-- Executed unit tests by formula: parse every
-  `app/build/test-results/testDebugUnitTest/*.xml` test-suite header — 30 suites, 253 tests, 0 failures, 0 errors, 0 skipped (build.gradle:compileSdkVersion). Static `@Test` occurrences are a
-  separate cross-check, not the executed count.
-- Lint by formula: parse `app/build/reports/lint-results-debug.xml`
-  severities — 7 warnings, 0 errors (build.gradle:compileSdkVersion).
-- Workflows: 7 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name). Manifest activities: 4 by formula
-  count of `<activity` in `app/src/main/AndroidManifest.xml`
-  (app/src/main/AndroidManifest.xml:MainActivity).
-- Dispatch inventory by formula
-  `grep -rnE 'AppExecutors\.|ExecutorService|newSingleThreadExecutor|\.execute\(|\.submit\(' app/src/main/java | wc -l`
-  = 52 lines: disk call sites 16, main call sites 30, network call sites
-  1, definition lines 5
-  (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
-  The Task 1 classification at the baseline commit (disk-only DB access,
-  zero main/direct DB sites) is preserved as the baseline fact; on the
-  final tree there are still no `.submit(` sites and `.execute(` occurs
-  only inside `AppExecutors`
-  (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+- Executed unit tests by formula: parse every `app/build/test-results/testDebugUnitTest/*.xml` test-suite header — 30 suites, 253 tests, 0 failures, 0 errors, 0 skipped (app/build/test-results/testDebugUnitTest/TEST-in.rahulja.groupingmessages.BackupRestoreTest.xml:tests). Static `@Test` occurrences are a separate cross-check, not the executed count.
+- Lint by formula: parse `app/build/reports/lint-results-debug.xml` severities — 7 warnings, 0 errors (app/build/reports/lint-results-debug.xml:severity).
+- Workflows: 7 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name).
+- Manifest activities: 4 by formula count of `<activity` in `app/src/main/AndroidManifest.xml` (app/src/main/AndroidManifest.xml:MainActivity).
+- Dispatch inventory by formula `grep -rnE 'AppExecutors\.|ExecutorService|newSingleThreadExecutor|\.execute\(|\.submit\(' app/src/main/java | wc -l` = 52 lines (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+- Dispatch split by formula `grep -rnE 'AppExecutors\.(disk|main|network)\(' app/src/main/java | wc -l` — disk call sites 16, main call sites 30, network call sites 1, definition lines 5 in `app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java` (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+  The Task 1 classification at the baseline commit (disk-only DB access, zero main/direct DB sites) is preserved as the baseline fact; on the final tree there are still no `.submit(` sites and `.execute(` occurs only inside `AppExecutors` (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
 - Endpoint record: opt-in `key_check_updates` (default false); HEAD to
   `R.string.latest_release_url` =
   `https://github.com/xRahul/GroupingMessages/releases/latest` with
-  redirects not auto-followed and 5000 ms connect/read timeouts (app/src/main/java/in/rahulja/groupingmessages/vm/SettingsViewModel.java:resolveRedirect).
+  redirects not auto-followed and 5000 ms connect/read timeouts (app/src/main/java/in/rahulja/groupingmessages/vm/SettingsViewModel.java:CONNECT_TIMEOUT_MS).
 - Allowlist record: initial endpoint must match
   `ALLOWED_UPDATE_ENDPOINT_PATH`; the single manual redirect hop must
   satisfy `ALLOWED_REDIRECT_SCHEME`, `ALLOWED_REDIRECT_HOST`, and
@@ -213,13 +207,12 @@ counts below are re-derived by formula on the final tree, not copied.
   (app/src/main/java/in/rahulja/groupingmessages/vm/SettingsViewModel.java:HTTP_ERROR);
   previously declared and handled but never returned.
 - API 24 pin: see TD8 (`.github/workflows/instrumented.yml:api-level`).
-- Settings keys (13 keys, all also `android:key`ed in preferences) (app/src/main/res/xml/preferences.xml:key_check_updates):
+- Settings keys (13 keys by formula distinct `key_*` tokens under `app/src/main` (app/src/main/res/xml/preferences.xml:key_check_updates); 12 are `android:key`ed in preferences, and the bare `key_similarity_score` is migration-only, not `android:key`ed (app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:LEGACY_THRESHOLD_KEY)):
   `key_version`, `key_developer`, `key_reset_model`,
   `key_reset_model_delete_cat`, `key_export_db`, `key_import_db`,
   `key_check_updates`, `key_similarity_algorithm`, `key_similarity_score`,
-  `key_similarity_score_balanced`, `key_similarity_score_characters`,
-  `key_similarity_score_legacy`, `key_similarity_score_words`
-  (app/src/main/res/xml/preferences.xml:key_check_updates).
+  `key_similarity_score_balanced`, `key_similarity_score_wordsOnly`,
+  `key_similarity_score_charactersOnly`, `key_similarity_score_legacyLevenshtein`.
 - Debug APK decision: see TD6. Popup theme, visible swipe equivalents,
   and the SQLCipher record are owned by TD8/TD9 and
   [SECURITY](../SECURITY.md); the plaintext-import gate is TD5 step 5.

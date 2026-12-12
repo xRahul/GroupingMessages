@@ -24,7 +24,7 @@ and learns from user corrections. No message content leaves the device.
 
 `MainActivity` requests SMS permission on first run. Denial routes to a
 recovery path with an Open-settings action instead of looping or crashing
-(`MainActivity.java` permission flow). Contacts permission is optional and
+(app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:showPermissionRecovery). Contacts permission is optional and
 is requested independently after the SMS grant; without it, sender display
 falls back to the raw address.
 
@@ -49,14 +49,17 @@ the seeded Unknown category itself can never be deleted or hidden
 `SmsActivity` shows the messages of one category (or all messages), paged
 deterministically with a keyset cursor (`SmsDao.java:getVisibleByCategoryPage`).
 Search matches message text, sender address, and contact name within the
-current scope.
+current scope
+(app/src/main/java/in/rahulja/groupingmessages/SmsActivity.java:onSearchQueryChanged).
 
 ### F5 Training by correction
 
 Moving a message to a category with `ChangeCategoryActivity` trains the
-model: the message becomes an exemplar and similar stored messages follow
-the correction (`TrainSms.java` training path, applied from
-`ChangeCategoryActivity`).
+model: the activity returns the chosen category
+(app/src/main/java/in/rahulja/groupingmessages/ChangeCategoryActivity.java:returnResult),
+`SmsActivity` applies it through the training path, the message becomes
+an exemplar and similar stored messages follow the correction
+(app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:retrainExistingSms).
 
 ### F6 Review unclassified
 
@@ -113,7 +116,7 @@ release endpoint (see [SECURITY](../SECURITY.md)).
 - The signed release APK and its checksum are the release assets. No debug
   APK is attached to a release (decision recorded in
   [TD6](TD.md#td6-cicd-and-workflows)).
-- Platform targeting decisions (including the API 37 stance) (build.gradle:targetSdkVersion) are owned by
+- Platform targeting decisions (including the Android 17 stance) are owned by
   [PLATFORM](PLATFORM.md); release procedure by [RELEASING](RELEASING.md).
 
 ## 7. Non-goals

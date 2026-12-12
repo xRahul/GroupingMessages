@@ -43,6 +43,27 @@ class CheckDocsTest(unittest.TestCase):
         self.assertNotEqual(code, 0, out)
         self.assertIn("COVERAGE", out)
 
+    def test_key_case_fixture_fails(self):
+        code, out = run("key-case")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("COVERAGE", out)
+        self.assertIn("key_similarity_score_wordsOnly", out)
+
+    def test_wrong_symbol_fixture_fails(self):
+        code, out = run("wrong-symbol")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FIGURE", out)
+
+    def test_split_count_fixture_fails(self):
+        code, out = run("split-count")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("FIGURE", out)
+
+    def test_gradlew_dup_fixture_fails(self):
+        code, out = run("gradlew-dup")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("DUP", out)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

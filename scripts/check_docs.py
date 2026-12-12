@@ -40,11 +40,16 @@ LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 ANCHOR_RE = re.compile(
     r"([\w./-]+\.(?:java|kt|yml|yaml|gradle|xml|toml|md|txt))\:([A-Za-z_][\w.]*)"
 )
+COUNT_RES = [
+    r"\b\d+\s+(?:distinct\s+)?(?:suites?|tests?|files?|workflows?|activities|keys?|warnings?|errors?|lines?|call sites)\b",
+    r"\b\d+\s+definition lines\b",
+]
 FIGURE_RES = [
     r"\bAPI\s*\d+\b",
     r"\b(?:minSdk|targetSdk|compileSdk)\s*\d+\b",
     r"\bv?\d+\.\d+\.\d+\b",
-    r"\b\d+\s+(?:distinct\s+)?(?:suites?|tests?|files?|workflows?|activities|keys?|warnings?|errors?)\b",
+    r"\b\d+\s+(?:distinct\s+)?(?:suites?|tests?|files?|workflows?|activities|keys?|warnings?|errors?|lines?|call sites)\b",
+    r"\b\d+\s+definition lines\b",
     r"\b\d+(?:\.\d+)?\s*%",
     r"\b\d+\s*(?:ms|milliseconds?|seconds?|minutes?)\b",
     r"\b\d+\s*min\b",
@@ -115,15 +120,50 @@ class Checker:
                 if str(q).endswith(rel_path)]
         return hits[0] if hits else None
 
-    def anchor_ok(self, line):
-        for path, symbol in ANCHOR_RE.findall(line):
+    def _anchor_text(self, target):
+        if target not in self._file_cache:
+            self._file_cache[target] = target.read_text(errors="replace")
+        return self._file_cache[target]
+
+    def anchor_ok(self, line, is_count=False):
+        anchors = ANCHOR_RE.findall(line)
+        anchor_paths = {p for p, _ in anchors}
+        # Input paths named on the line other than the anchors themselves.
+        inputs = set()
+        for tok in re.findall(r"[\w./*-]+\.(?:java|kt|xml|yml|yaml|gradle|toml|md|txt)", line):
+            if tok not in anchor_paths:
+                inputs.add(tok.split("*")[0].rstrip("/"))
+        for tok in re.findall(r"[\w.-]+(?:/[\w.-]+)+/?", line):
+            if tok not in anchor_paths and "://" not in tok:
+                inputs.add(tok.split("*")[0].rstrip("/"))
+        numbers = set(re.findall(r"\d+(?:\.\d+)*", line))
+        for path, symbol in anchors:
             target = self.resolve_suffix(path)
             if target is None:
                 continue
-            if target not in self._file_cache:
-                self._file_cache[target] = target.read_text(errors="replace")
-            if symbol in self._file_cache[target]:
-                return True
+            text = self._anchor_text(target)
+            if symbol not in text:
+                continue
+            if is_count:
+                # Derivation rule: when the line names formula inputs, the
+                # anchor must live under one of them (wrong-symbol fails);
+                # with no other input named, substring-resolves as before.
+                if not inputs:
+                    return True
+                try:
+                    rel = target.relative_to(self.root).as_posix()
+                except ValueError:
+                    rel = target.as_posix()
+                for inp in inputs:
+                    if rel == inp or rel.startswith(inp + "/") or inp.startswith(rel.rsplit("/", 1)[0] + "/"):
+                        return True
+                continue
+            # Value-window rule (bounded): a symbol occurrence must sit
+            # within 300 chars of one of the line's figure numbers.
+            for m in re.finditer(re.escape(symbol), text):
+                window = text[max(0, m.start() - 300): m.end() + 300]
+                if any(n in window for n in numbers):
+                    return True
         return False
 
     def check_links(self):
@@ -168,11 +208,18 @@ class Checker:
                 if re.search(r"\bexample\b", line, re.I):
                     continue
                 if any(re.search(p, line) for p in FIGURE_RES):
-                    if not self.anchor_ok(line):
+                    is_count = any(re.search(p, line) for p in COUNT_RES)
+                    if not self.anchor_ok(line, is_count):
                         self.fail("FIGURE", f"{rel}:{i}",
                                   f"unanchored figure: {line.strip()[:120]}")
 
     def check_duplication(self):
+        for rel, text in self.doc_texts.items():
+            if rel not in ("README.md", "docs/RELEASING.md"):
+                for i, line in enumerate(text.splitlines(), 1):
+                    if "./gradlew" in line:
+                        self.fail("DUP", f"{rel}:{i}",
+                                  "build command restated outside sole Building owner (README.md)")
         for rel, text in self.doc_texts.items():
             for i, line in iter_doc_lines(text):
                 if rel != "docs/TD.md" and VERSION_FORMULA_RE.search(line):
@@ -214,7 +261,7 @@ class Checker:
         if src.is_dir():
             for p in src.rglob("*"):
                 if p.is_file() and p.suffix in (".java", ".kt", ".xml"):
-                    keys.update(re.findall(r"key_[a-z0-9_]+", p.read_text(errors="replace")))
+                    keys.update(re.findall(r"key_[A-Za-z0-9_]+", p.read_text(errors="replace")))
         for k in sorted(keys):
             if k not in all_docs:
                 self.fail("COVERAGE", "docs", f"key {k} has no doc site")
