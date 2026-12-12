@@ -239,6 +239,20 @@ public class MigrationTest {
   }
 
   @Test
+  public void migrateFromV1LabelledFileWithV2ColumnsDoesNotThrowDuplicateColumn() {
+    // Already-installed mismatched-label DB: declared v1, already carries the
+    // v2-added columns. Upgrade must not brick-loop on duplicate-column ALTERs.
+    Context ctx = RuntimeEnvironment.getApplication();
+    SQLiteDatabase db = createFixture(SMS_V3_CREATE, 1);
+    seedLegacyRows(db);
+    db.close();
+
+    db = DatabaseHelper.getInstance(ctx).getWritableDatabase();
+    assertUpgradedState(db);
+    DatabaseHelper.getInstance(ctx).close();
+  }
+
+  @Test
   public void migrateFromV3RecreatesMissingTriggersAndPreservesRows() {
     Context ctx = RuntimeEnvironment.getApplication();
     SQLiteDatabase db = createFixture(SMS_V3_CREATE, 3);

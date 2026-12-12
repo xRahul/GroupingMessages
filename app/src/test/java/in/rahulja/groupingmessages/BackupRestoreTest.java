@@ -256,6 +256,18 @@ public class BackupRestoreTest {
   }
 
   @Test
+  public void validatorRejectsFutureColumnsOnOlderDeclaredFileByName() throws Exception {
+    // Declared v1 but carries the v2-added columns: exact-set check must reject
+    // (installing this would brick-loop on duplicate-column ALTERs at upgrade).
+    File file = buildBackupFixture("validator-v1-with-v2-cols.db", 1,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    String message = expectValidationFailure(file);
+    assertTrue(message, message.contains("extra"));
+    assertTrue(message, message.contains("sms.cleaned_sms"));
+    assertTrue(message, message.contains("sms.sender_type"));
+  }
+
+  @Test
   public void validatorRejectsMissingColumnByName() throws Exception {
     // Declared v4 but provider_id column absent (v3 column reality).
     File file = buildBackupFixture("validator-missing-col.db", 4,

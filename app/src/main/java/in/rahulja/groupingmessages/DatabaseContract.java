@@ -138,6 +138,13 @@ public final class DatabaseContract {
             "1"),
         String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_SENDER_TYPE, INTEGER_TYPE, "", ""),
     };
+    // Parallel to CHANGES_V2 (same order): column each ALTER adds, so the
+    // upgrade can skip ALTERs for columns that already exist.
+    protected static final String[] CHANGES_V2_COLUMNS = {
+        KEY_CLEANED_SMS,
+        KEY_VISIBILITY,
+        KEY_SENDER_TYPE,
+    };
     public static final String KEY_CREATED_AT = COLUMN_CREATED_AT;
     public static final String KEY_UPDATED_AT = COLUMN_UPDATED_AT;
     public static final String UPDATE_AT_TRIGGER =

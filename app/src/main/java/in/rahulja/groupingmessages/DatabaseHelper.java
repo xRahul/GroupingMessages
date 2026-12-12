@@ -108,8 +108,17 @@ import java.util.List;
   @Override
   public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
     if (oldVersion < 2) {
-      for (String query : DatabaseContract.Sms.CHANGES_V2) {
-        db.execSQL(query);
+      // Guarded by column reality: a mismatched-label file may already carry
+      // some v2 columns; unconditional ALTER would throw duplicate-column
+      // and brick-loop every open.
+      String[] changes = DatabaseContract.Sms.CHANGES_V2;
+      String[] changeColumns = DatabaseContract.Sms.CHANGES_V2_COLUMNS;
+      for (int i = 0; i < changes.length; i++) {
+        if (i < changeColumns.length && hasColumn(
+            db, DatabaseContract.Sms.TABLE_NAME, changeColumns[i])) {
+          continue;
+        }
+        db.execSQL(changes[i]);
       }
     }
     if (oldVersion < 4) {

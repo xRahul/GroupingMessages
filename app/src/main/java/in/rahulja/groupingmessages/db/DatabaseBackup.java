@@ -201,9 +201,10 @@ public final class DatabaseBackup {
    * schema version (supported user_version 1..DATABASE_VERSION). Rejects
    * foreign files missing a table, a per-version column, or the pinned
    * category _ID=1 row, naming the offending version/table/column.
-   * Extra columns beyond the declared set are allowed (column reality is
-   * handled at upgrade time). Task 4 import sequencing calls this before
-   * any helper open or install.
+   * Column sets must match the declared version exactly: future columns on
+   * an older-declared file are rejected by name (extras listed), since
+   * installing one would brick-loop on duplicate-column ALTERs at upgrade.
+   * Task 4 import sequencing calls this before any helper open or install.
    */
   public static void validateBackupFile(File file) throws IOException {
     verifySqliteHeader(file);
@@ -236,11 +237,26 @@ public final class DatabaseBackup {
             actual.add(cursor.getString(1));
           }
         }
-        for (String column : requiredColumns(table, version)) {
+        String[] required = requiredColumns(table, version);
+        for (String column : required) {
           if (!actual.contains(column)) {
             throw new IOException("Backup schema v" + version + " missing column: "
                 + table + "." + column);
           }
+        }
+        java.util.Set<String> requiredSet =
+            new java.util.HashSet<>(java.util.Arrays.asList(required));
+        java.util.List<String> extras = new java.util.ArrayList<>();
+        for (String column : actual) {
+          if (!requiredSet.contains(column)) {
+            extras.add(table + "." + column);
+          }
+        }
+        if (!extras.isEmpty()) {
+          java.util.Collections.sort(extras);
+          throw new IOException("Backup schema v" + version
+              + " has extra column(s) not in declared version: "
+              + String.join(", ", extras));
         }
       }
       try (Cursor cursor = db.rawQuery(
