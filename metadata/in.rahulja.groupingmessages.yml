@@ -38,15 +38,15 @@ RepoType: git
 Repo: https://github.com/xRahul/GroupingMessages.git
 
 Builds:
-  - versionName: 1.8.1
-    versionCode: 10801
-    commit: v1.8.1
+  - versionName: 1.8.2
+    versionCode: 10802
+    commit: v1.8.2
     gradle:
       - yes
-      - -PversionCode=10801
-      - -PversionName=1.8.1
+      - -PversionCode=10802
+      - -PversionName=1.8.2
 
 AutoUpdateMode: Version v%v
 UpdateCheckMode: Tags
-CurrentVersion: 1.8.1
-CurrentVersionCode: 10801
+CurrentVersion: 1.8.2
+CurrentVersionCode: 10802
