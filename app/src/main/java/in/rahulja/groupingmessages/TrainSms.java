@@ -23,6 +23,8 @@ import in.rahulja.groupingmessages.model.Sms;
 @SuppressWarnings("WeakerAccess") public class TrainSms {
 
   private static final String CLEAN_SMS = DatabaseContract.Sms.KEY_CLEANED_SMS;
+  private static final String ALGORITHM_KEY = "key_similarity_algorithm";
+  static final String LEGACY_THRESHOLD_KEY = "key_similarity_score";
   private static final Set<String> DEFAULT_STOP_WORDS = new HashSet<>(Arrays.asList(
       "without", "see", "unless", "due", "also", "must", "might", "like", "will", "may", "can",
       "much", "every", "the", "in", "other", "this", "the", "many", "any", "an", "or", "for", "in",
@@ -77,6 +79,32 @@ import in.rahulja.groupingmessages.model.Sms;
     return words;
   }
 
+  static String thresholdKeyForMode(String mode) {
+    return LEGACY_THRESHOLD_KEY + "_" + mode;
+  }
+
+  // Per-mode loads never borrow another mode's stored value; the pre-modes
+  // single threshold was legacy-semantics, so it migrates to the legacy key
+  // only and is then removed. Settings runs this before XML defaults are
+  // dispatched (they would otherwise persist the legacy default and orphan
+  // the single value); the lazy legacy read below keeps it as backup.
+  static void migrateLegacyThreshold(SharedPreferences prefs) {
+    String legacyKey = thresholdKeyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
+    if (!prefs.contains(legacyKey) && prefs.contains(LEGACY_THRESHOLD_KEY)) {
+      int legacyValue = prefs.getInt(LEGACY_THRESHOLD_KEY,
+          SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
+      prefs.edit().putInt(legacyKey, legacyValue).remove(LEGACY_THRESHOLD_KEY).apply();
+    }
+  }
+
+  static int thresholdPercentForMode(SharedPreferences prefs, String mode) {
+    if (SmsCategorizer.MODE_LEGACY_LEVENSHTEIN.equals(mode)) {
+      migrateLegacyThreshold(prefs);
+    }
+    return prefs.getInt(thresholdKeyForMode(mode),
+        SmsCategorizer.defaultThresholdPercent(mode));
+  }
+
   /** Best category suggestion for an unclassified message. */
   public static final class Suggestion {
     public final long categoryId;
@@ -88,6 +116,11 @@ import in.rahulja.groupingmessages.model.Sms;
     }
   }
 
+  /** Receives bounded scoring chunks; return false to stop scoring further chunks. */
+  public interface ChunkListener {
+    boolean onChunk(Map<Long, Suggestion> chunkSuggestions, boolean lastChunk);
+  }
+
   /**
    * Scores messages against the trained exemplars without applying the
    * threshold. Used by the review queue to show the best candidate even when
@@ -95,40 +128,70 @@ import in.rahulja.groupingmessages.model.Sms;
    */
   public static Map<Long, Suggestion> suggestCategories(Context context, List<Sms> smsList) {
     Map<Long, Suggestion> suggestions = new HashMap<>();
+    suggestCategoriesChunked(context, smsList, Integer.MAX_VALUE, (chunk, last) -> {
+      suggestions.putAll(chunk);
+      return true;
+    });
+    return suggestions;
+  }
+
+  /**
+   * Chunked variant of {@link #suggestCategories} (scoring unchanged): the
+   * listener is invoked on the calling thread once per chunk of at most
+   * chunkSize messages (chunkSize &lt;= 0 treated as 1), so a bounded subset
+   * is scored/renderable before the remainder runs. Nothing-to-score cases
+   * deliver one empty chunk with lastChunk=true. Returning false stops
+   * scoring further chunks (stale-load abort).
+   */
+  public static void suggestCategoriesChunked(Context context, List<Sms> smsList,
+      int chunkSize, ChunkListener listener) {
+    if (listener == null) {
+      return;
+    }
+    int size = Math.max(1, chunkSize);
     if (smsList == null || smsList.isEmpty()) {
-      return suggestions;
+      listener.onChunk(new HashMap<>(), true);
+      return;
     }
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
+    String mode = SmsCategorizer.resolveMode(prefs.getString(ALGORITHM_KEY, null));
     Set<String> stopWords = getStopWords(context);
 
     List<Map<String, String>> exemplars = cleanListOfSms(SmsDao.getSelfTrained(context), stopWords);
     if (exemplars.isEmpty()) {
-      return suggestions;
+      listener.onChunk(new HashMap<>(), true);
+      return;
     }
 
     SmsCategorizer.Batch batch = SmsCategorizer.Batch.build(
         cleanedTextsOf(exemplars), new ArrayList<>(stopWords), mode);
 
-    for (Sms sms : smsList) {
-      double[] scores = batch.scores(cleanString(sms.getAddress() + " " + sms.getBody(), stopWords));
-      int bestIndex = -1;
-      double bestScore = -1.0;
-      for (int i = 0; i < scores.length; i++) {
-        if (scores[i] > bestScore) {
-          bestIndex = i;
-          bestScore = scores[i];
+    for (int start = 0; start < smsList.size(); ) {
+      int end = (int) Math.min((long) start + size, (long) smsList.size());
+      Map<Long, Suggestion> chunk = new HashMap<>();
+      for (int i = start; i < end; i++) {
+        Sms sms = smsList.get(i);
+        double[] scores = batch.scores(cleanString(sms.getAddress() + " " + sms.getBody(), stopWords));
+        int bestIndex = -1;
+        double bestScore = -1.0;
+        for (int j = 0; j < scores.length; j++) {
+          if (scores[j] > bestScore) {
+            bestIndex = j;
+            bestScore = scores[j];
+          }
+        }
+        if (bestIndex >= 0 && bestScore > 0.0) {
+          String categoryId = exemplars.get(bestIndex)
+              .get(DatabaseContract.Sms.KEY_CATEGORY_ID);
+          chunk.put(sms.getId(), new Suggestion(Long.parseLong(categoryId), bestScore));
         }
       }
-      if (bestIndex >= 0 && bestScore > 0.0) {
-        String categoryId = exemplars.get(bestIndex)
-            .get(DatabaseContract.Sms.KEY_CATEGORY_ID);
-        suggestions.put(sms.getId(),
-            new Suggestion(Long.parseLong(categoryId), bestScore));
+      if (!listener.onChunk(chunk, end >= smsList.size())) {
+        return;
       }
+      start = end;
     }
-    return suggestions;
   }
 
   public static List<Map<String, String>> getTrainedListOfSms(Context context,
@@ -137,9 +200,8 @@ import in.rahulja.groupingmessages.model.Sms;
     List<Map<String, String>> trainedLatestSmsList = new ArrayList<>();
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
-    double limitSimScore = prefs.getInt("key_similarity_score",
-        SmsCategorizer.defaultThresholdPercent(mode)) / (double) 100;
+    String mode = SmsCategorizer.resolveMode(prefs.getString(ALGORITHM_KEY, null));
+    double limitSimScore = thresholdPercentForMode(prefs, mode) / (double) 100;
     Set<String> stopWords = getStopWords(context);
 
     List<Map<String, String>> cleanedSmsListToTrain = cleanListOfSms(smsListToTrain, stopWords);
@@ -302,9 +364,8 @@ import in.rahulja.groupingmessages.model.Sms;
     List<Map<String, String>> reTrainedSmsList = new ArrayList<>();
 
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
-    String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
-    double limitSimScore = prefs.getInt("key_similarity_score",
-        SmsCategorizer.defaultThresholdPercent(mode)) / (double) 100;
+    String mode = SmsCategorizer.resolveMode(prefs.getString(ALGORITHM_KEY, null));
+    double limitSimScore = thresholdPercentForMode(prefs, mode) / (double) 100;
     Set<String> stopWords = getStopWords(context);
 
     List<Map<String, String>> cleanedAllSms = cleanListOfSms(allSms, stopWords);

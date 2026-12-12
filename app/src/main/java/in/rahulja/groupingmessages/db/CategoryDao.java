@@ -79,41 +79,71 @@ public final class CategoryDao {
   }
 
   public static Boolean updateCategory(Context context, Map<String, String> category) {
+    // _ID=1 (Unknown) is never hidable, including via a visibility=0 update.
+    try {
+      long id = Long.parseLong(category.get(DatabaseContract.Category._ID));
+      int visibility = Integer.parseInt(
+          category.get(DatabaseContract.Category.KEY_VISIBILITY));
+      if (id == UNKNOWN_CATEGORY_ID && visibility == 0) {
+        Log.w(TAG, "Refusing to hide pinned Unknown category _ID=1");
+        return Boolean.FALSE;
+      }
+    } catch (RuntimeException ignored) {
+      // Malformed map falls through to the existing update path.
+    }
     return updateMap(context, category) > 0;
   }
 
   public static void deleteCategories(Context context) {
 
-    SmsDao.deleteModel(context);
-
     String selection = DatabaseContract.Category._ID + " != ?";
     String[] selectionArgs = { String.valueOf(UNKNOWN_CATEGORY_ID) };
 
+    // Single orchestration point: both writes on one handle fetched here
+    // (inside the caller's disk task), one transaction or neither lands.
     SQLiteDatabase db = AppDatabase.get(context);
-    db.delete(
-        DatabaseContract.Category.TABLE_NAME,
-        selection,
-        selectionArgs
-    );
+    db.beginTransaction();
+    try {
+      SmsDao.deleteModel(db);
+      db.delete(
+          DatabaseContract.Category.TABLE_NAME,
+          selection,
+          selectionArgs
+      );
+      db.setTransactionSuccessful();
+    } finally {
+      db.endTransaction();
+    }
   }
 
   public static void deleteCategory(Context context, long categoryId) {
 
-    SmsDao.deleteModelForCategory(context, categoryId);
-
+    if (categoryId == UNKNOWN_CATEGORY_ID) {
+      Log.w(TAG, "Refusing to delete/hide pinned Unknown category _ID=1");
+      return;
+    }
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
     String[] selectionArgs = { String.valueOf(categoryId) };
 
     ContentValues values = new ContentValues();
     values.put(DatabaseContract.Category.KEY_VISIBILITY, 0);
 
+    // Single orchestration point: reassign + hide on one handle fetched
+    // here (inside the caller's disk task), one transaction or neither.
     SQLiteDatabase db = AppDatabase.get(context);
-    db.update(
-        DatabaseContract.Category.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    db.beginTransaction();
+    try {
+      SmsDao.deleteModelForCategory(db, categoryId);
+      db.update(
+          DatabaseContract.Category.TABLE_NAME,
+          values,
+          selection,
+          selectionArgs
+      );
+      db.setTransactionSuccessful();
+    } finally {
+      db.endTransaction();
+    }
   }
 
   public static int getCountPerCategory(Context context, long categoryId) {
@@ -141,18 +171,15 @@ public final class CategoryDao {
       return;
     }
 
-    ContentValues values = new ContentValues();
-    values.put(DatabaseContract.Category._ID, UNKNOWN_CATEGORY_ID);
-    values.put(DatabaseContract.Category.KEY_NAME, "Unknown");
-    values.put(DatabaseContract.Category.KEY_COLOR, Color.WHITE);
-    values.put(DatabaseContract.Category.KEY_VISIBILITY, 1);
-
+    // Pinned seed (DatabaseHelper.onOpen) uses the same verify-first +
+    // INSERT OR IGNORE semantics. Color.WHITE is -1.
     SQLiteDatabase db = AppDatabase.get(context);
-    long rowId = db.insert(DatabaseContract.Category.TABLE_NAME, null, values);
-
-    if (rowId == -1) {
-      Log.e(TAG, "Error while adding Unknown category");
-    }
+    db.execSQL("INSERT OR IGNORE INTO " + DatabaseContract.Category.TABLE_NAME
+        + " (" + DatabaseContract.Category._ID + ", "
+        + DatabaseContract.Category.KEY_NAME + ", "
+        + DatabaseContract.Category.KEY_COLOR + ", "
+        + DatabaseContract.Category.KEY_VISIBILITY
+        + ") VALUES (" + UNKNOWN_CATEGORY_ID + ", 'Unknown', '" + Color.WHITE + "', 1)");
   }
 
   public static long insert(Context context, String name) {
@@ -185,6 +212,10 @@ public final class CategoryDao {
 
   public static int deleteById(Context context, long categoryId) {
 
+    if (categoryId == UNKNOWN_CATEGORY_ID) {
+      Log.w(TAG, "Refusing to delete pinned Unknown category _ID=1");
+      return 0;
+    }
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
     String[] selectionArgs = { String.valueOf(categoryId) };
 

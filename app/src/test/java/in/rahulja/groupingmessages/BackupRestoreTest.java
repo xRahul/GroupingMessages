@@ -162,6 +162,129 @@ public class BackupRestoreTest {
     assertEquals(PROBE_VALUE, ConfigDao.getValue(ctx, PROBE_KEY));
   }
 
+  private File buildBackupFixture(String name, int version, String smsCreate,
+      boolean includeUnknownCategory) throws IOException {
+    File file = new File(ctx.getExternalFilesDir(null), name);
+    if (file.exists()) {
+      assertTrue(file.delete());
+    }
+    // Empty file is a valid new SQLite database on open.
+    try (FileOutputStream touch = new FileOutputStream(file)) {
+      // no-op
+    }
+    android.database.sqlite.SQLiteDatabase db =
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            file.getPath(), null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE);
+    db.execSQL("CREATE TABLE config (_id INTEGER PRIMARY KEY, name TEXT not null unique,"
+        + " value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+        + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+    db.execSQL("CREATE TABLE category (_id INTEGER PRIMARY KEY, name TEXT, color TEXT,"
+        + " visibility INTEGER DEFAULT 1,"
+        + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+        + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+    db.execSQL(smsCreate);
+    if (includeUnknownCategory) {
+      db.execSQL("INSERT INTO category (_id, name, color, visibility)"
+          + " VALUES (1, 'Unknown', '-1', 1)");
+    }
+    db.setVersion(version);
+    db.close();
+    return file;
+  }
+
+  private static final String SMS_COMMON =
+      "_id INTEGER PRIMARY KEY, date INTEGER, person INTEGER, read INTEGER DEFAULT 0,"
+      + " seen INTEGER DEFAULT 0, subject TEXT, address TEXT, body TEXT,";
+
+  private static final String SMS_TAIL_WITH_PROVIDER =
+      "category_id INTEGER, provider_id INTEGER, similar_to INTEGER,"
+      + " similarity_score REAL DEFAULT 0.0,"
+      + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+      + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
+
+  private static final String SMS_TAIL_V3 =
+      "category_id INTEGER, similar_to INTEGER,"
+      + " similarity_score REAL DEFAULT 0.0,"
+      + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+      + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
+
+  private static final String SMS_V3_COLUMNS =
+      "cleaned_sms TEXT DEFAULT '', visibility INTEGER DEFAULT 1, sender_type INTEGER,";
+
+  private String expectValidationFailure(File file) {
+    try {
+      DatabaseBackup.validateBackupFile(file);
+      fail("Expected backup validation to reject " + file.getName());
+      return "";
+    } catch (IOException expected) {
+      return expected.getMessage() == null ? "" : expected.getMessage();
+    }
+  }
+
+  @Test
+  public void validatorAcceptsV3FileAgainstDeclaredVersion() throws Exception {
+    File file = buildBackupFixture("validator-v3.db", 3,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    DatabaseBackup.validateBackupFile(file);
+  }
+
+  @Test
+  public void validatorAcceptsV4FileAgainstDeclaredVersion() throws Exception {
+    File file = buildBackupFixture("validator-v4.db", 4,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+        true);
+    DatabaseBackup.validateBackupFile(file);
+  }
+
+  @Test
+  public void validatorRejectsVersionZeroByName() throws Exception {
+    File file = buildBackupFixture("validator-v0.db", 0,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+        true);
+    String message = expectValidationFailure(file);
+    assertTrue(message, message.contains("version: 0"));
+  }
+
+  @Test
+  public void validatorRejectsFutureVersionByName() throws Exception {
+    File file = buildBackupFixture("validator-v5.db", 5,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+        true);
+    String message = expectValidationFailure(file);
+    assertTrue(message, message.contains("version: 5"));
+  }
+
+  @Test
+  public void validatorRejectsFutureColumnsOnOlderDeclaredFileByName() throws Exception {
+    // Declared v1 but carries the v2-added columns: exact-set check must reject
+    // (installing this would brick-loop on duplicate-column ALTERs at upgrade).
+    File file = buildBackupFixture("validator-v1-with-v2-cols.db", 1,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    String message = expectValidationFailure(file);
+    assertTrue(message, message.contains("extra"));
+    assertTrue(message, message.contains("sms.cleaned_sms"));
+    assertTrue(message, message.contains("sms.sender_type"));
+  }
+
+  @Test
+  public void validatorRejectsMissingColumnByName() throws Exception {
+    // Declared v4 but provider_id column absent (v3 column reality).
+    File file = buildBackupFixture("validator-missing-col.db", 4,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    String message = expectValidationFailure(file);
+    assertTrue(message, message.contains("sms.provider_id"));
+  }
+
+  @Test
+  public void validatorRejectsMissingUnknownCategoryByName() throws Exception {
+    File file = buildBackupFixture("validator-no-unknown.db", 4,
+        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+        false);
+    String message = expectValidationFailure(file);
+    assertTrue(message, message.contains("_ID=1"));
+  }
+
   private void assertNoTmpFiles() {
     File[] external = ctx.getExternalFilesDir(null).listFiles();
     assertNotNull(external);

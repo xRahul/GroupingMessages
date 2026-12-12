@@ -176,11 +176,6 @@ jobs:
           fi
           echo "Reproducible unsigned release build confirmed."
 
-          ./gradlew assembleDebug \
-            -PversionCode="$VERSION_CODE" \
-            -PversionName="$VERSION_NAME" \
-            --stacktrace
-
       - name: Sign and verify APK
         env:
           KEY_STORE_BASE64: ${{ secrets.KEY_STORE_BASE64 }}
@@ -213,9 +208,6 @@ jobs:
 
           mkdir -p dist
           OUT="dist/in.rahulja.groupingmessages-${VERSION_NAME}.apk"
-          DEBUG_OUT="dist/in.rahulja.groupingmessages-${VERSION_NAME}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$DEBUG_OUT"
-          (cd dist && sha256sum "$(basename "$DEBUG_OUT")" > "$(basename "$DEBUG_OUT").sha256")
 
           "$ZIPALIGN" -f 4 /tmp/release-first.apk /tmp/release-aligned.apk
           "$APKSIGNER" sign \

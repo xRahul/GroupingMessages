@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 sonarqubePlugin = "7.6.0.18749"
 appcompat = "1.8.0"
 material = "1.14.0"
@@ -12,7 +12,7 @@ simmetrics = "4.1.1"
 espresso = "3.7.0"
 androidxTest = "1.7.0"
 junit = "4.13.2"
-mockito = "5.24.0"
+mockito = "5.25.0"
 robolectric = "4.18.1"
 
 [libraries]

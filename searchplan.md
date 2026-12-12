@@ -1,3 +1,7 @@
+> Historical snapshot — not the source of truth. Current SSOT: [README](README.md) · [PRD](docs/PRD.md) · [TD](docs/TD.md).
+> Owners: product [PRD](docs/PRD.md) · design [TD](docs/TD.md) · architecture [ARCHITECTURE](docs/ARCHITECTURE.md) · security [SECURITY](SECURITY.md).
+> Do not edit figures here; update the owner document instead.
+
 # Implementation Plan - SMS Search and Filtering
 
 Enable text-based search and real-time filtering of SMS messages (by body, sender address, and contact name) in `SmsActivity` to allow users to filter, inspect, and recategorize messages efficiently.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_row_sms_delete"
+        android:title="@string/delete" />
+    <item
+        android:id="@+id/action_row_sms_undo_delete"
+        android:title="@string/undo"
+        android:visible="false" />
+    <item
+        android:id="@+id/action_row_sms_select"
+        android:title="@string/action_select" />
+</menu>

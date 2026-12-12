@@ -1,3 +1,7 @@
+> Historical snapshot — not the source of truth. Current SSOT: [README](README.md) · [PRD](docs/PRD.md) · [TD](docs/TD.md).
+> Owners: product [PRD](docs/PRD.md) · design [TD](docs/TD.md) · architecture [ARCHITECTURE](docs/ARCHITECTURE.md) · security [SECURITY](SECURITY.md).
+> Do not edit figures here; update the owner document instead.
+
 # Improvements backlog — GroupingMessages
 
 Audit date: 2026-08-26 · App v1.6 (versionCode 16, DB schema v3) · Pure Java, single `app` module, View/XML UI.

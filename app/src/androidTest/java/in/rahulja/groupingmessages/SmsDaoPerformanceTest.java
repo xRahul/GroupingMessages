@@ -82,7 +82,7 @@ public class SmsDaoPerformanceTest {
 
         // Measure storeReTrainedSms
         long startTime = System.currentTimeMillis();
-        long updatedCount = SmsDao.storeReTrainedSms(context, retrainedList);
+        long updatedCount = SmsDao.storeReTrainedSms(context, retrainedList).updatedCount;
         long endTime = System.currentTimeMillis();
 
         long duration = endTime - startTime;

@@ -1,12 +1,14 @@
 package in.rahulja.groupingmessages.vm;
 
 import android.app.Application;
+import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import in.rahulja.groupingmessages.DatabaseContract;
 import in.rahulja.groupingmessages.ExternalContentBridge;
+import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.TrainSms;
 import in.rahulja.groupingmessages.db.CategoryDao;
 import in.rahulja.groupingmessages.db.SmsDao;
@@ -20,6 +22,7 @@ public class CategoriesViewModel extends AndroidViewModel {
 
   private static final long UNKNOWN_CATEGORY_ID = 1L;
   private static final String SMS_COUNT = "sms_count";
+  private static final String TAG = "GM/CategoriesVM";
 
   private final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
   private final MutableLiveData<Map<Long, String>> unreadCountsByCategoryId =
@@ -28,6 +31,7 @@ public class CategoriesViewModel extends AndroidViewModel {
       new MutableLiveData<>();
   private final MutableLiveData<Long> newlyAddedSmsCount = new MutableLiveData<>();
   private final MutableLiveData<String> addedCategoryName = new MutableLiveData<>();
+  private final MutableLiveData<String> error = new MutableLiveData<>();
 
   public CategoriesViewModel(@NonNull Application application) {
     super(application);
@@ -61,22 +65,54 @@ public class CategoriesViewModel extends AndroidViewModel {
     addedCategoryName.setValue(null);
   }
 
+  public LiveData<String> getError() {
+    return error;
+  }
+
+  public void consumeError() {
+    error.setValue(null);
+  }
+
+  // Single boundary: every disk failure lands here on main before completion.
+  private void postError(Throwable t) {
+    Log.e(TAG, "Background categories work failed", t);
+    error.setValue(errorMessage(t));
+  }
+
+  private void runOnDisk(Runnable work) {
+    AppExecutors.disk(work, this::postError);
+  }
+
+  private static String errorMessage(Throwable t) {
+    String message = t.getMessage();
+    return message != null && !message.isEmpty() ? message : t.getClass().getSimpleName();
+  }
+
   public void syncLatestSms() {
 
     Application application = getApplication();
     AppExecutors.disk(() -> {
-      List<Map<String, String>> trainedLatestSmsFromInbox = TrainSms.getTrainedListOfSms(
-          application,
-          ExternalContentBridge.getLatestSmsFromInbox(application),
-          SmsDao.getSelfTrained(application)
-      );
-
-      addSenderTypeToListOfSms(trainedLatestSmsFromInbox);
-
-      long numRowsAddedToSms = SmsDao.storeTrainedInboxSms(
-          application,
-          trainedLatestSmsFromInbox
-      );
+      // Streamed sync (I5): each inbox batch is trained against the same
+      // self-trained snapshot and stored before the next window is fetched,
+      // so memory stays bounded by one batch. The watermark freeze state is
+      // carried across batches and persisted once, preserving the
+      // whole-list contiguous-prefix watermark semantics.
+      final List<Map<String, String>> selfTrained = SmsDao.getSelfTrained(application);
+      final long[] watermarkMs = { SmsDao.getInboxWatermark(application) };
+      final boolean[] watermarkFrozen = { false };
+      final long[] numRowsAdded = { 0L };
+      ExternalContentBridge.fetchLatestSmsInBatches(application, batch -> {
+        List<Map<String, String>> trainedBatch = TrainSms.getTrainedListOfSms(
+            application, batch, selfTrained);
+        addSenderTypeToListOfSms(trainedBatch);
+        SmsDao.InboxStoreResult result = SmsDao.storeTrainedInboxSmsBatch(
+            application, trainedBatch, watermarkMs[0], watermarkFrozen[0]);
+        watermarkMs[0] = result.watermarkMs;
+        watermarkFrozen[0] = result.watermarkFrozen;
+        numRowsAdded[0] += result.storedCount;
+      });
+      SmsDao.persistInboxWatermark(application, watermarkMs[0]);
+      long numRowsAddedToSms = numRowsAdded[0];
 
       AppExecutors.main(() -> {
         newlyAddedSmsCount.setValue(numRowsAddedToSms);
@@ -84,6 +120,11 @@ public class CategoriesViewModel extends AndroidViewModel {
           refresh();
         }
       });
+    }, t -> {
+      // Finally-equivalent completion: post count 0 on main so the spinner
+      // hide site in MainActivity always runs, with error surfaced first.
+      postError(t);
+      newlyAddedSmsCount.setValue(0L);
     });
   }
 
@@ -95,7 +136,8 @@ public class CategoriesViewModel extends AndroidViewModel {
       int senderType = DatabaseContract.Sms.SENDER_CONTACT;
       if ("0".equals(String.valueOf(tempSms.get(DatabaseContract.Sms.KEY_PERSON)))) {
         senderType = DatabaseContract.Sms.SENDER_COMPANY;
-        if (fromString.matches(".*[0-9]{10}.*") && !fromString.matches(".*[a-zA-Z]+.*")) {
+        if (fromString != null && fromString.matches(".*[0-9]{10}.*")
+            && !fromString.matches(".*[a-zA-Z]+.*")) {
           senderType = DatabaseContract.Sms.SENDER_NUMBER;
         }
       }
@@ -112,24 +154,29 @@ public class CategoriesViewModel extends AndroidViewModel {
   public void refresh() {
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
-      List<Category> loadedCategories = loadVisibleCategories(application);
-      Map<Long, String> unreadCounts = zeroedCountsFor(loadedCategories);
-      Map<Long, String> readCounts = zeroedCountsFor(loadedCategories);
-      joinSmsCountsInto(application, unreadCounts, readCounts);
+    runOnDisk(() -> loadCategoriesAndPostOnMain(application));
+  }
 
-      AppExecutors.main(() -> {
-        unreadCountsByCategoryId.setValue(unreadCounts);
-        readCountsByCategoryId.setValue(readCounts);
-        categories.setValue(loadedCategories);
-      });
+  // Disk-thread load, main-thread post; callable inside a larger disk task
+  // so that task's callback snapshots its own effect before later queued
+  // disk work (e.g. an import) replaces the database.
+  private void loadCategoriesAndPostOnMain(Application application) {
+    List<Category> loadedCategories = loadVisibleCategories(application);
+    Map<Long, String> unreadCounts = zeroedCountsFor(loadedCategories);
+    Map<Long, String> readCounts = zeroedCountsFor(loadedCategories);
+    joinSmsCountsInto(application, unreadCounts, readCounts);
+
+    AppExecutors.main(() -> {
+      unreadCountsByCategoryId.setValue(unreadCounts);
+      readCountsByCategoryId.setValue(readCounts);
+      categories.setValue(loadedCategories);
     });
   }
 
   public void addCategory(String name, int color) {
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
+    runOnDisk(() -> {
       Map<String, String> newCategory = new HashMap<>();
 
       newCategory.put(DatabaseContract.Category.KEY_NAME, name);
@@ -139,7 +186,13 @@ public class CategoriesViewModel extends AndroidViewModel {
       Boolean categoryAdded = CategoryDao.addCategory(application, newCategory);
 
       AppExecutors.main(() -> {
-        addedCategoryName.setValue(Boolean.TRUE.equals(categoryAdded) ? name : null);
+        if (Boolean.TRUE.equals(categoryAdded)) {
+          addedCategoryName.setValue(name);
+        } else {
+          // Insert returned -1 without throwing; surface it on the existing
+          // error channel instead of silently dropping the category.
+          error.setValue(application.getString(R.string.failed_to_add_category, name));
+        }
         refresh();
       });
     });
@@ -152,9 +205,12 @@ public class CategoriesViewModel extends AndroidViewModel {
     }
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
+    runOnDisk(() -> {
+      // CategoryDao fetches its DB handle inside this disk task and runs
+      // reassign+hide as one transaction; the list snapshot below is taken
+      // in the same task, never from a handle captured before queueing.
       CategoryDao.deleteCategory(application, categoryId);
-      AppExecutors.main(this::refresh);
+      loadCategoriesAndPostOnMain(application);
     });
   }
 

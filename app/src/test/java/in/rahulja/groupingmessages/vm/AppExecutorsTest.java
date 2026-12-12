@@ -1,7 +1,10 @@
 package in.rahulja.groupingmessages.vm;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 import android.os.Looper;
 import java.util.concurrent.CountDownLatch;
@@ -27,6 +30,37 @@ public class AppExecutorsTest {
     });
     assertTrue(latch.await(5, TimeUnit.SECONDS));
     assertFalse(onMainThread.get());
+  }
+
+  private void drainDiskToCompletion() throws InterruptedException {
+    CountDownLatch latch = new CountDownLatch(1);
+    AppExecutors.disk(latch::countDown);
+    assertTrue(latch.await(5, TimeUnit.SECONDS));
+    Shadows.shadowOf(Looper.getMainLooper()).idle();
+  }
+
+  @Test
+  public void diskWithErrorHandlerRoutesFailureToMainThread() throws InterruptedException {
+    AtomicReference<Throwable> captured = new AtomicReference<>();
+    AtomicBoolean handlerOnMainThread = new AtomicBoolean(false);
+    RuntimeException boom = new RuntimeException("boom");
+    AppExecutors.disk(() -> { throw boom; }, t -> {
+      captured.set(t);
+      handlerOnMainThread.set(Looper.getMainLooper().isCurrentThread());
+    });
+    drainDiskToCompletion();
+    org.junit.Assert.assertSame(boom, captured.get());
+    assertTrue(handlerOnMainThread.get());
+  }
+
+  @Test
+  public void diskWithErrorHandlerSkipsErrorOnSuccess() throws InterruptedException {
+    AtomicReference<Throwable> captured = new AtomicReference<>();
+    AtomicBoolean ran = new AtomicBoolean(false);
+    AppExecutors.disk(() -> ran.set(true), captured::set);
+    drainDiskToCompletion();
+    assertTrue(ran.get());
+    assertNull(captured.get());
   }
 
   @Test

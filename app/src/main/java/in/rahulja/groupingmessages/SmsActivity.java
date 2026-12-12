@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.ActionMode;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
@@ -36,20 +37,24 @@ import in.rahulja.groupingmessages.vm.SmsListViewModel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 public class SmsActivity extends AppCompatActivity {
 
   public static final String CATEGORY_ID = "category_id";
   public static final String EXTRA_REVIEW = "review";
   public static final long ALL_CATEGORIES = SmsListViewModel.ALL_CATEGORIES;
+  private static final String TAG = "GM/SmsActivity";
   private static final int CHANGE_CATEGORY_REQUEST_CODE = 111;
   private static final int BATCH_CATEGORY_REQUEST_CODE = 112;
   private static final long SEARCH_DEBOUNCE_MS = 250L;
+  // Review-queue scoring chunk: first chunk renders a bounded subset while
+  // the remainder keeps scoring on disk (sweep alternatives instrumented).
+  private static final int REVIEW_CHUNK_SIZE = 50;
   public static final long UNKNOWN_CATEGORY_ID = 1L;
 
   private LinearLayoutManager llm;
@@ -67,9 +72,17 @@ public class SmsActivity extends AppCompatActivity {
   private final Handler searchHandler = new Handler(Looper.getMainLooper());
   private final Set<Long> selectedIds = new LinkedHashSet<>();
   private int searchGeneration;
+  private volatile int loadGeneration;
   private ActionMode selectionActionMode;
+  // Last touched/focused row: the overflow Delete target. NO_POSITION until
+  // the user interacts with a row (holder click/long-press/focus tracking).
+  private int focusedRowPosition = RecyclerView.NO_POSITION;
   private SmsListArrayAdapter smsItemsAdapter;
   private SmsListViewModel smsListViewModel;
+  Snackbar pendingUndoSnackbar;
+  private boolean applyingRestoredQuery;
+  private int pendingScrollPosition = RecyclerView.NO_POSITION;
+  private int pendingScrollOffset;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -92,11 +105,12 @@ public class SmsActivity extends AppCompatActivity {
     emptySearchView = findViewById(R.id.empty_sms_search_view);
 
     String categoryIdExtra = getIntent().getStringExtra(CATEGORY_ID);
-    if (categoryIdExtra == null) {
+    Long parsedCategoryId = parseLongOrNull(categoryIdExtra);
+    if (parsedCategoryId == null) {
       finish();
       return;
     }
-    categoryId = Long.parseLong(categoryIdExtra);
+    categoryId = parsedCategoryId;
     reviewMode = getIntent().getBooleanExtra(EXTRA_REVIEW, false);
     if (reviewMode) {
       setTitle(R.string.review_unclassified);
@@ -112,7 +126,54 @@ public class SmsActivity extends AppCompatActivity {
     setSwipeForRecyclerView();
 
     smsListViewModel = new ViewModelProvider(this).get(SmsListViewModel.class);
+    restoreSavedUiState();
     smsListViewModel.getSms(categoryId).observe(this, this::onSmsLoaded);
+    smsListViewModel.getPendingUndo().observe(this, this::showPendingUndoDelete);
+    smsListViewModel.getError().observe(this, message -> {
+      if (message != null) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        smsListViewModel.consumeError();
+      }
+    });
+  }
+
+  // Selection/query/scroll/mode survive rotation and process death via the
+  // ViewModel's SavedStateHandle; the pending undo snapshot is re-offered by
+  // the sticky pendingUndo LiveData on rebind.
+  private void restoreSavedUiState() {
+    Boolean savedReviewMode = smsListViewModel.getSavedReviewMode();
+    if (savedReviewMode != null) {
+      reviewMode = savedReviewMode;
+    } else {
+      smsListViewModel.setSavedReviewMode(reviewMode);
+    }
+    String savedQuery = smsListViewModel.getSavedQuery();
+    if (savedQuery != null) {
+      currentQuery = savedQuery;
+    }
+    pendingScrollPosition = smsListViewModel.getSavedScrollPosition();
+    pendingScrollOffset = smsListViewModel.getSavedScrollOffset();
+    List<Long> savedSelection = smsListViewModel.getSavedSelectedIds();
+    if (savedSelection != null && !savedSelection.isEmpty()) {
+      selectedIds.addAll(savedSelection);
+      selectionActionMode = startSupportActionMode(selectionCallback);
+      updateSelectionUi();
+    }
+  }
+
+  @Override
+  protected void onPause() {
+    super.onPause();
+    if (llm != null && listView != null) {
+      int position = llm.findFirstVisibleItemPosition();
+      int offset = 0;
+      View first = llm.getChildAt(0);
+      if (first != null) {
+        offset = first.getTop() - listView.getPaddingTop();
+      }
+      smsListViewModel.setSavedScrollPosition(position);
+      smsListViewModel.setSavedScrollOffset(offset);
+    }
   }
 
   @Override
@@ -122,44 +183,89 @@ public class SmsActivity extends AppCompatActivity {
     smsListViewModel.refresh(categoryId);
   }
 
+  // Per-load distinct-address cache: each distinct address is resolved once
+  // per load, however many loaded rows share it.
+  static Set<String> distinctAddresses(List<Sms> smsList) {
+    Set<String> addresses = new LinkedHashSet<>();
+    if (smsList != null) {
+      for (Sms sms : smsList) {
+        if (sms != null && sms.getAddress() != null) {
+          addresses.add(sms.getAddress());
+        }
+      }
+    }
+    return addresses;
+  }
+
+  static Map<String, String> resolveContactNames(List<Sms> smsList,
+      Function<Set<String>, Map<String, String>> resolver) {
+    return resolver.apply(distinctAddresses(smsList));
+  }
+
+  private void applyLoadedSms(int generation, List<Sms> loadedSms,
+      Map<String, String> names, Map<Long, String> categories,
+      Map<Long, TrainSms.Suggestion> loadedSuggestions) {
+    if (generation != loadGeneration || isFinishing() || isDestroyed()) {
+      return;
+    }
+    allLoadedSms = loadedSms;
+    contactNames = names;
+    categoryNames = categories;
+    suggestions = loadedSuggestions;
+    requestFilter(true);
+  }
+
   private void onSmsLoaded(List<Sms> loadedSms) {
     if (isFinishing() || isDestroyed()) {
       return;
     }
+    final int generation = ++loadGeneration;
+    // Task 5 boundary: failures route to this handler on the main thread.
     AppExecutors.disk(() -> {
-
-      Set<String> addressSet = new HashSet<>();
-      for (Sms sms : loadedSms) {
-        addressSet.add(sms.getAddress());
-      }
-
-      Map<String, String> resolvedContactNames =
-          ExternalContentBridge.getContactNames(this, addressSet);
-
+      Map<String, String> resolvedContactNames = resolveContactNames(loadedSms,
+          addresses -> ExternalContentBridge.getContactNames(this, addresses));
       Map<Long, String> resolvedCategories = CategoryDao.getVisibleCategoryNameMap(this);
 
-      Map<Long, TrainSms.Suggestion> resolvedSuggestions = reviewMode
-          ? TrainSms.suggestCategories(this, loadedSms)
-          : Collections.emptyMap();
+      if (!reviewMode) {
+        AppExecutors.main(() -> applyLoadedSms(generation, loadedSms,
+            resolvedContactNames, resolvedCategories, Collections.emptyMap()));
+        return;
+      }
 
-      AppExecutors.main(() -> {
-        if (isFinishing() || isDestroyed()) {
-          return;
-        }
-        allLoadedSms = loadedSms;
-        contactNames = resolvedContactNames;
-        categoryNames = resolvedCategories;
-        suggestions = resolvedSuggestions;
-        requestFilter(true);
-      });
-    });
+      // Review queue: each bounded chunk is merged into the retained
+      // suggestions map and rendered on main before the next chunk scores;
+      // a stale generation stops scoring (listener returns false).
+      final boolean[] loadStarted = { false };
+      TrainSms.suggestCategoriesChunked(this, loadedSms, REVIEW_CHUNK_SIZE,
+          (chunk, lastChunk) -> {
+            if (generation != loadGeneration) {
+              return false;
+            }
+            AppExecutors.main(() -> {
+              if (generation != loadGeneration || isFinishing() || isDestroyed()) {
+                return;
+              }
+              Map<Long, TrainSms.Suggestion> merged = loadStarted[0]
+                  ? new HashMap<>(suggestions) : new HashMap<Long, TrainSms.Suggestion>();
+              merged.putAll(chunk);
+              loadStarted[0] = true;
+              applyLoadedSms(generation, loadedSms, resolvedContactNames,
+                  resolvedCategories, merged);
+            });
+            return true;
+          });
+    }, t -> Log.e(TAG, "Review chunk scoring failed", t));
   }
 
   private void onSearchQueryChanged(String query) {
+    if (applyingRestoredQuery) {
+      return;
+    }
     if (isSelectionMode()) {
       finishSelection();
     }
     currentQuery = query != null ? query : "";
+    smsListViewModel.setSavedQuery(currentQuery);
     searchHandler.removeCallbacksAndMessages(null);
     requestFilter(false);
   }
@@ -186,6 +292,12 @@ public class SmsActivity extends AppCompatActivity {
         currentSms = filteredSms;
         smsItemsAdapter.submitSms(filteredSms, names, categories,
             currentSuggestions, currentReviewMode);
+        if (pendingScrollPosition != RecyclerView.NO_POSITION) {
+          if (pendingScrollPosition < smsItemsAdapter.getItemCount()) {
+            llm.scrollToPositionWithOffset(pendingScrollPosition, pendingScrollOffset);
+          }
+          pendingScrollPosition = RecyclerView.NO_POSITION;
+        }
         updateEmptyState(filteredSms, query);
       });
     });
@@ -217,9 +329,11 @@ public class SmsActivity extends AppCompatActivity {
       public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
         int swipedPosition = viewHolder.getAdapterPosition();
         SmsListArrayAdapter adapter = (SmsListArrayAdapter) listView.getAdapter();
-        if (adapter != null) {
-          adapter.pendingRemoval(swipedPosition);
+        if (adapter == null
+            || !SmsListArrayAdapter.isValidPosition(swipedPosition, adapter.getItemCount())) {
+          return;
         }
+        adapter.pendingRemoval(swipedPosition);
       }
 
       @Override
@@ -247,6 +361,75 @@ public class SmsActivity extends AppCompatActivity {
     smsListViewModel.swipeDelete(sms, categoryId);
   }
 
+  /** Records the last touched/focused row for the overflow Delete target. */
+  void noteRowTouched(int position) {
+    if (position != RecyclerView.NO_POSITION) {
+      focusedRowPosition = position;
+    }
+  }
+
+  boolean hasFocusedRow() {
+    return smsItemsAdapter != null
+        && SmsListArrayAdapter.isValidPosition(focusedRowPosition,
+            smsItemsAdapter.getItemCount());
+  }
+
+  /**
+   * Overflow Delete: deletes the last touched/focused row via the same
+   * pendingRemoval dispatch a swipe uses. With no row focused it is a no-op
+   * (the menu item is disabled in onPrepareOptionsMenu); overflow Undo is
+   * unaffected. Long-press row Delete is unchanged.
+   */
+  boolean deleteFocusedVisibleSms() {
+    if (!hasFocusedRow()) {
+      return false;
+    }
+    smsItemsAdapter.pendingRemoval(focusedRowPosition);
+    return true;
+  }
+
+  /** Visible row-delete equivalent: delegates to the exact swipe callback. */
+  void deleteSmsViaVisibleEquivalent(Sms sms) {
+    onSmsRemovedByUser(sms);
+  }
+
+  /** Visible undo equivalent while the durable M5 snapshot lives. */
+  boolean undoVisibleDelete() {
+    if (smsListViewModel == null || !smsListViewModel.hasLiveUndo()) {
+      return false;
+    }
+    smsListViewModel.restorePendingUndo();
+    return true;
+  }
+
+  /** Long-press row menu: Delete/Undo via the M5 path, Select keeps batch mode. */
+  PopupMenu showSmsRowMenu(Sms sms, View anchor) {
+    PopupMenu popup = new PopupMenu(this, anchor);
+    popup.inflate(R.menu.menu_sms_row);
+    MenuItem undoItem = popup.getMenu().findItem(R.id.action_row_sms_undo_delete);
+    if (undoItem != null) {
+      undoItem.setVisible(smsListViewModel != null && smsListViewModel.hasLiveUndo());
+    }
+    popup.setOnMenuItemClickListener(item -> {
+      int id = item.getItemId();
+      if (id == R.id.action_row_sms_delete) {
+        deleteSmsViaVisibleEquivalent(sms);
+        return true;
+      }
+      if (id == R.id.action_row_sms_undo_delete) {
+        undoVisibleDelete();
+        return true;
+      }
+      if (id == R.id.action_row_sms_select) {
+        startSelection(sms);
+        return true;
+      }
+      return false;
+    });
+    popup.show();
+    return popup;
+  }
+
   private void setupActionBar() {
     // set custom toolbar
     Toolbar toolbar = findViewById(R.id.toolbar);
@@ -256,6 +439,14 @@ public class SmsActivity extends AppCompatActivity {
   @Override
   public boolean onPrepareOptionsMenu(Menu menu) {
     super.onPrepareOptionsMenu(menu);
+    MenuItem undoItem = menu.findItem(R.id.action_sms_undo_delete);
+    if (undoItem != null) {
+      undoItem.setVisible(smsListViewModel != null && smsListViewModel.hasLiveUndo());
+    }
+    MenuItem deleteItem = menu.findItem(R.id.action_sms_delete);
+    if (deleteItem != null) {
+      deleteItem.setEnabled(hasFocusedRow());
+    }
     // Return true to show menu
     return true;
   }
@@ -294,6 +485,11 @@ public class SmsActivity extends AppCompatActivity {
           return true;
         }
       });
+      if (!currentQuery.isEmpty()) {
+        applyingRestoredQuery = true;
+        searchView.setQuery(currentQuery, false);
+        applyingRestoredQuery = false;
+      }
       if (categoryId == ALL_CATEGORIES) {
         searchItem.expandActionView();
       }
@@ -349,6 +545,7 @@ public class SmsActivity extends AppCompatActivity {
     if (smsItemsAdapter != null) {
       smsItemsAdapter.setSelection(selectedIds);
     }
+    smsListViewModel.setSavedSelectedIds(selectedIds);
   }
 
   private void finishSelection() {
@@ -391,6 +588,7 @@ public class SmsActivity extends AppCompatActivity {
     public void onDestroyActionMode(ActionMode mode) {
       selectionActionMode = null;
       selectedIds.clear();
+      smsListViewModel.setSavedSelectedIds(Collections.emptySet());
       if (smsItemsAdapter != null) {
         smsItemsAdapter.clearSelection();
       }
@@ -421,6 +619,36 @@ public class SmsActivity extends AppCompatActivity {
         })
         .setNegativeButton(R.string.no, null)
         .show();
+  }
+
+  private void showPendingUndoDelete(List<Map<String, String>> snapshot) {
+    if (snapshot == null || snapshot.isEmpty()) {
+      dismissPendingUndoSnackbar();
+      return;
+    }
+    if (isFinishing() || isDestroyed()) {
+      return;
+    }
+    long remainingMs = smsListViewModel.pendingUndoRemainingMs();
+    if (remainingMs <= 0) {
+      dismissPendingUndoSnackbar();
+      return;
+    }
+    int durationMs = (int) Math.min(remainingMs, SmsListViewModel.UNDO_WINDOW_MS);
+    View root = findViewById(R.id.root);
+    pendingUndoSnackbar = Snackbar.make(root,
+            getResources().getQuantityString(
+                R.plurals.deleted_count, snapshot.size(), snapshot.size()),
+            Snackbar.LENGTH_LONG)
+        .setDuration(durationMs)
+        .setAction(R.string.undo, v -> smsListViewModel.restorePendingUndo());
+    pendingUndoSnackbar.show();
+  }
+
+  private void dismissPendingUndoSnackbar() {
+    if (pendingUndoSnackbar != null) {
+      pendingUndoSnackbar.dismiss();
+    }
   }
 
   private void showUndoDelete(List<Map<String, String>> snapshot) {
@@ -462,6 +690,14 @@ public class SmsActivity extends AppCompatActivity {
     // as you specify a parent activity in AndroidManifest.xml.
     int id = item.getItemId();
 
+    if (id == R.id.action_sms_delete) {
+      deleteFocusedVisibleSms();
+      return true;
+    }
+    if (id == R.id.action_sms_undo_delete) {
+      undoVisibleDelete();
+      return true;
+    }
     //noinspection SimplifiableIfStatement
     if (id == R.id.action_settings) {
       Intent settingsIntent = new Intent(this, SettingsActivity.class);
@@ -487,40 +723,70 @@ public class SmsActivity extends AppCompatActivity {
     }
   }
 
+  // Same defensive pattern as the former SMS_ID try/catch: missing or
+  // non-numeric extras yield null instead of crashing the activity.
+  private static Long parseLongOrNull(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    try {
+      return Long.parseLong(raw);
+    } catch (NumberFormatException ignored) {
+      return null;
+    }
+  }
+
+  private static Integer parseIntOrNull(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    try {
+      return Integer.parseInt(raw);
+    } catch (NumberFormatException ignored) {
+      return null;
+    }
+  }
+
   @Override
   public void onActivityResult(int requestCode, int resultCode, Intent receivedIntent) {
     super.onActivityResult(requestCode, resultCode, receivedIntent);
     if (requestCode == BATCH_CATEGORY_REQUEST_CODE && resultCode == RESULT_OK
         && receivedIntent != null) {
       String newCategory = receivedIntent.getStringExtra(CATEGORY_ID);
-      if (newCategory != null) {
+      Long newCategoryId = parseLongOrNull(newCategory);
+      if (newCategoryId != null) {
         smsListViewModel.moveToCategory(new ArrayList<>(selectedIds),
-            Long.parseLong(newCategory));
+            newCategoryId);
         smsListViewModel.refresh(categoryId);
         finishSelection();
       }
       return;
     }
     if (requestCode == CHANGE_CATEGORY_REQUEST_CODE && resultCode == RESULT_OK && receivedIntent != null) {
-      final long newCategoryId = Long.parseLong(
-          receivedIntent.getStringExtra(CATEGORY_ID)
-      );
+      Long parsedNewCategoryId = parseLongOrNull(
+          receivedIntent.getStringExtra(CATEGORY_ID));
+      if (parsedNewCategoryId == null) {
+        return;
+      }
+      final long newCategoryId = parsedNewCategoryId;
       if (receivedIntent.getExtras() != null) {
         Log.d("GM/choseCat", receivedIntent.getExtras().toString());
       }
 
       long smsId = 0L;
       if (receivedIntent.hasExtra(ChangeCategoryActivity.SMS_ID)) {
-        try {
-          smsId = Long.parseLong(receivedIntent.getStringExtra(ChangeCategoryActivity.SMS_ID));
-        } catch (NumberFormatException ignored) {
+        Long parsedSmsId = parseLongOrNull(
+            receivedIntent.getStringExtra(ChangeCategoryActivity.SMS_ID));
+        if (parsedSmsId != null) {
+          smsId = parsedSmsId;
         }
       }
       if (smsId == 0L && receivedIntent.hasExtra("sms_list_position")) {
-        final int smsListPosition = Integer.parseInt(
-            receivedIntent.getStringExtra("sms_list_position")
-        );
-        if (currentSms != null && smsListPosition < currentSms.size()) {
+        Integer parsedPosition = parseIntOrNull(
+            receivedIntent.getStringExtra("sms_list_position"));
+        final int smsListPosition = parsedPosition == null ? -1 : parsedPosition;
+        if (currentSms != null && smsListPosition >= 0
+            && smsListPosition < currentSms.size()) {
           smsId = currentSms.get(smsListPosition).getId();
         }
       }
@@ -574,7 +840,7 @@ public class SmsActivity extends AppCompatActivity {
         trainedSms
     );
 
-    final long numRetrainedSms = SmsDao.storeReTrainedSms(
+    final SmsDao.RetrainResult retrainResult = SmsDao.storeReTrainedSms(
         getBaseContext(),
         retrainedSmsList
     );
@@ -585,7 +851,10 @@ public class SmsActivity extends AppCompatActivity {
       }
       Toast.makeText(
           getBaseContext(),
-          getString(R.string.trained_sms_count, numRetrainedSms),
+          retrainResult.skippedCount > 0
+              ? getString(R.string.trained_sms_count_with_skipped,
+                  retrainResult.updatedCount, retrainResult.skippedCount)
+              : getString(R.string.trained_sms_count, retrainResult.updatedCount),
           Toast.LENGTH_SHORT
       ).show();
       hideTitleProgressSpinner();
@@ -595,6 +864,7 @@ public class SmsActivity extends AppCompatActivity {
 
   @Override
   public void onDestroy() {
+    dismissPendingUndoSnackbar();
     searchHandler.removeCallbacksAndMessages(null);
     searchGeneration++;
     llm = null;

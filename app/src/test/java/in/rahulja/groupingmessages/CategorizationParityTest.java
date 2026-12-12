@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.preference.PreferenceManager;
+import in.rahulja.groupingmessages.classify.SmsCategorizer;
 import in.rahulja.groupingmessages.db.AppDatabase;
 import in.rahulja.groupingmessages.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
@@ -139,11 +140,16 @@ public class CategorizationParityTest {
 
   private void setThresholdPref(Integer percent) {
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
+    String mode = SmsCategorizer.resolveMode(
+        prefs.getString("key_similarity_algorithm", null));
+    String key = TrainSms.thresholdKeyForMode(mode);
+    SharedPreferences.Editor editor = prefs.edit().remove(TrainSms.LEGACY_THRESHOLD_KEY);
     if (percent == null) {
-      prefs.edit().remove("key_similarity_score").apply();
+      editor.remove(key);
     } else {
-      prefs.edit().putInt("key_similarity_score", percent).apply();
+      editor.putInt(key, percent);
     }
+    editor.apply();
   }
 
   /** Runs probes through the production training pipeline; returns probe -> assigned category id. */
