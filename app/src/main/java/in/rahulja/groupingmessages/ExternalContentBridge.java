@@ -19,6 +19,9 @@ import in.rahulja.groupingmessages.db.ConfigDao;
   private static final String GM_CURSOR = "GM/cursor";
   private static final String CURSOR_IS_NULL = "Cursor is null: ";
   private static final int MAX_SMS_PER_SYNC = 500;
+  // Overlap window re-scanned each sync so a row that appears in the provider
+  // late (old date) is still picked up; dedupe makes the re-scan idempotent.
+  private static final long OVERLAP_LOOKBACK_MS = 24L * 60 * 60 * 1000;
 
   private ExternalContentBridge() {
     //empty constructor
@@ -40,21 +43,44 @@ import in.rahulja.groupingmessages.db.ConfigDao;
         DatabaseContract.Sms.KEY_BODY,
         DatabaseContract.Sms.KEY_ADDRESS,
     };
-    StringBuilder searchString = new StringBuilder();
-    searchString.append(DatabaseContract.Sms.KEY_DATE)
-        .append(" >= ").append(String.valueOf(lastSmsTime));
-
-    Log.d("GM/searchString", searchString.toString());
+    long windowStart = lastSmsTime > OVERLAP_LOOKBACK_MS
+        ? lastSmsTime - OVERLAP_LOOKBACK_MS : 0L;
+    Log.d("GM/searchString", DatabaseContract.Sms.KEY_DATE + " >= " + windowStart);
 
     long firstInboxSmsId = -1;
-    try (Cursor cursor = context.getContentResolver().query(
-        uri,
-        projection,
-        searchString.toString(),
-        null,
-        DatabaseContract.Sms.KEY_DATE + " asc"
-    )) {
-      if (cursor != null && cursor.moveToFirst()) {
+    long lastBatchDate = 0;
+    long lastBatchId = -1;
+    boolean firstBatch = true;
+    while (true) {
+      String selection;
+      String[] selectionArgs;
+      if (firstBatch) {
+        selection = DatabaseContract.Sms.KEY_DATE + " >= ?";
+        selectionArgs = new String[] { String.valueOf(windowStart) };
+      } else {
+        selection = "(" + DatabaseContract.Sms.KEY_DATE + " > ? OR ("
+            + DatabaseContract.Sms.KEY_DATE + " = ? AND " + DatabaseContract.Sms._ID + " > ?))";
+        selectionArgs = new String[] {
+            String.valueOf(lastBatchDate), String.valueOf(lastBatchDate),
+            String.valueOf(lastBatchId) };
+      }
+      String sortOrder = DatabaseContract.Sms.KEY_DATE + " asc, "
+          + DatabaseContract.Sms._ID + " asc LIMIT " + MAX_SMS_PER_SYNC;
+
+      int batchCount = 0;
+      try (Cursor cursor = context.getContentResolver().query(
+          uri,
+          projection,
+          selection,
+          selectionArgs,
+          sortOrder
+      )) {
+        if (cursor == null || !cursor.moveToFirst()) {
+          if (firstBatch) {
+            Log.e(GM_CURSOR, CURSOR_IS_NULL + "getLatestSmsFromInbox");
+          }
+          break;
+        }
         int indexId = cursor.getColumnIndexOrThrow(DatabaseContract.Sms._ID);
         int indexDate = cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_DATE);
         int indexPerson = cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_PERSON);
@@ -65,8 +91,7 @@ import in.rahulja.groupingmessages.db.ConfigDao;
         int indexAddress = cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_ADDRESS);
         Map<String, String> smsTemp;
 
-        int count = 0;
-        while (!cursor.isAfterLast() && count < MAX_SMS_PER_SYNC) {
+        while (!cursor.isAfterLast() && batchCount < MAX_SMS_PER_SYNC) {
 
           long providerId = cursor.getLong(indexId);
           long longDate = cursor.getLong(indexDate);
@@ -91,12 +116,16 @@ import in.rahulja.groupingmessages.db.ConfigDao;
           if (latestSms.size() == 1) {
             firstInboxSmsId = providerId;
           }
-          count++;
+          lastBatchDate = longDate;
+          lastBatchId = providerId;
+          batchCount++;
           cursor.moveToNext();
         }
-      } else {
-        Log.e(GM_CURSOR, CURSOR_IS_NULL + "getLatestSmsFromInbox");
       }
+      if (batchCount < MAX_SMS_PER_SYNC) {
+        break;
+      }
+      firstBatch = false;
     }
 
     Log.i("GM/inboxSmsCount", String.valueOf(latestSms.size()));

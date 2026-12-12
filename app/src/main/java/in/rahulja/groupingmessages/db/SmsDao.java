@@ -180,18 +180,24 @@ public final class SmsDao {
     long numSmsDuplicate = 0;
     long numSmsError = 0;
     long tempLastSmsTime = lastSmsTime;
+    // Watermark may only advance over the contiguously succeeded prefix:
+    // after the first failure it stays put so the failed row (and the whole
+    // boundary window) is re-fetched and retried on the next sync.
+    boolean watermarkFrozen = false;
 
     SQLiteDatabase localDb = AppDatabase.get(context);
     localDb.beginTransaction();
     try {
       for (Map<String, String> trainedSmsMap : trainedInboxSms) {
 
-        long longDate = Long.parseLong(trainedSmsMap.get(DatabaseContract.Sms.KEY_DATE));
+        long longDate;
         long insertResult;
         try {
+          longDate = Long.parseLong(trainedSmsMap.get(DatabaseContract.Sms.KEY_DATE));
           insertResult = insertInTransaction(localDb, trainedSmsMap);
         } catch (Exception e) {
           numSmsError += 1;
+          watermarkFrozen = true;
           // Never log the row: it contains the sender address and message body.
           Log.e("GM/insertSms", "Some error occured while inserting sms", e);
           continue;
@@ -199,12 +205,17 @@ public final class SmsDao {
 
         if (insertResult >= 0) {
           numSmsStored += 1;
-          tempLastSmsTime = Math.max(tempLastSmsTime, longDate);
+          if (!watermarkFrozen) {
+            tempLastSmsTime = Math.max(tempLastSmsTime, longDate);
+          }
         } else if (insertResult == INSERT_DUPLICATE) {
           numSmsDuplicate += 1;
-          tempLastSmsTime = Math.max(tempLastSmsTime, longDate);
+          if (!watermarkFrozen) {
+            tempLastSmsTime = Math.max(tempLastSmsTime, longDate);
+          }
         } else {
           numSmsError += 1;
+          watermarkFrozen = true;
           // Never log the row: it contains the sender address and message body.
           Log.e("GM/insertSms", "Insert failed with result " + insertResult);
         }
@@ -633,6 +644,31 @@ public final class SmsDao {
           return INSERT_DUPLICATE;
         }
       }
+    } else {
+      // No provider_id: fall back to the content key so a boundary-window
+      // re-scan does not duplicate the row.
+      StringBuilder selection = new StringBuilder(
+          DatabaseContract.Sms.KEY_PROVIDER_ID + " IS NULL");
+      List<String> selectionArgs = new ArrayList<>();
+      appendEquality(selection, selectionArgs, DatabaseContract.Sms.KEY_DATE,
+          sms.get(DatabaseContract.Sms.KEY_DATE));
+      appendEquality(selection, selectionArgs, DatabaseContract.Sms.KEY_ADDRESS,
+          sms.get(DatabaseContract.Sms.KEY_ADDRESS));
+      appendEquality(selection, selectionArgs, DatabaseContract.Sms.KEY_BODY,
+          sms.get(DatabaseContract.Sms.KEY_BODY));
+      try (Cursor cursor = db.query(
+          DatabaseContract.Sms.TABLE_NAME,
+          new String[] { DatabaseContract.Sms._ID },
+          selection.toString(),
+          selectionArgs.toArray(new String[0]),
+          null,
+          null,
+          null
+      )) {
+        if (cursor != null && cursor.moveToFirst()) {
+          return INSERT_DUPLICATE;
+        }
+      }
     }
 
     ContentValues values = contentValuesFromMap(sms);
@@ -642,6 +678,16 @@ public final class SmsDao {
         values,
         SQLiteDatabase.CONFLICT_IGNORE
     );
+  }
+
+  private static void appendEquality(StringBuilder selection, List<String> selectionArgs,
+      String column, String value) {
+    if (value == null) {
+      selection.append(" AND ").append(column).append(" IS NULL");
+    } else {
+      selection.append(" AND ").append(column).append(EQUALS_QUESTION);
+      selectionArgs.add(value);
+    }
   }
 
   private static long updateMap(Context context, Map<String, String> sms) {

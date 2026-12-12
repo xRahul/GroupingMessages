@@ -258,6 +258,72 @@ public class DaoTest {
   }
 
   @Test
+  public void failedInsertFreezesWatermarkAndRowLandsOnRetry() {
+    Map<String, String> okBefore = smsMap(1000L, "ok-before", 1L, 0L, 0.0d);
+    okBefore.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "7101");
+    Map<String, String> failing = smsMap(2000L, "retry-me", 999L, 0L, 0.0d);
+    failing.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "7102");
+    Map<String, String> okAfter = smsMap(3000L, "ok-after", 1L, 0L, 0.0d);
+    okAfter.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "7103");
+    List<Map<String, String>> batch = Arrays.asList(okBefore, failing, okAfter);
+
+    assertEquals(2, SmsDao.storeTrainedInboxSms(ctx, batch));
+    assertEquals("1000", ConfigDao.getValue(ctx, "lastSmsTime"));
+    assertEquals(2, SmsDao.countAll(ctx));
+
+    seedCategory(999L);
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, batch));
+    assertEquals(3, SmsDao.countAll(ctx));
+    assertEquals("3000", ConfigDao.getValue(ctx, "lastSmsTime"));
+  }
+
+  @Test
+  public void nullProviderRowsDedupeOnBoundaryRescan() {
+    Map<String, String> row = smsMap(5000L, "null-provider-body", 1L, 0L, 0.0d);
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(row)));
+    assertEquals(0, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(row)));
+    assertEquals(1, SmsDao.countAll(ctx));
+
+    Map<String, String> otherBody = smsMap(5000L, "different-body", 1L, 0L, 0.0d);
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(otherBody)));
+    Map<String, String> otherDate = smsMap(6000L, "null-provider-body", 1L, 0L, 0.0d);
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(otherDate)));
+    assertEquals(3, SmsDao.countAll(ctx));
+  }
+
+  @Test
+  public void sharedMillisecondBoundaryRescanStoresExactlyOnce() {
+    List<Map<String, String>> rows = new ArrayList<>();
+    for (int i = 0; i < 501; i++) {
+      Map<String, String> row = smsMap(9000L, "bulk-" + i, 1L, 0L, 0.0d);
+      row.put(DatabaseContract.Sms.KEY_PROVIDER_ID, String.valueOf(800000L + i));
+      rows.add(row);
+    }
+
+    assertEquals(501, SmsDao.storeTrainedInboxSms(ctx, rows));
+    assertEquals("9000", ConfigDao.getValue(ctx, "lastSmsTime"));
+    assertEquals(0, SmsDao.storeTrainedInboxSms(ctx, rows));
+    assertEquals(501, SmsDao.countAll(ctx));
+    assertEquals("9000", ConfigDao.getValue(ctx, "lastSmsTime"));
+  }
+
+  @Test
+  public void delayedRowOlderThanWatermarkStoresExactlyOnce() {
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx,
+        Collections.singletonList(smsMap(3000L, "newest", 1L, 0L, 0.0d))));
+    assertEquals("3000", ConfigDao.getValue(ctx, "lastSmsTime"));
+
+    Map<String, String> delayed = smsMap(2000L, "delayed", 1L, 0L, 0.0d);
+    delayed.put(DatabaseContract.Sms.KEY_PROVIDER_ID, "7202");
+    assertEquals(1, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(delayed)));
+    assertEquals(2, SmsDao.countAll(ctx));
+    assertEquals("3000", ConfigDao.getValue(ctx, "lastSmsTime"));
+
+    assertEquals(0, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(delayed)));
+    assertEquals(2, SmsDao.countAll(ctx));
+  }
+
+  @Test
   public void orphanCategoryIsRejectedWhenForeignKeysAreOn() {
     Map<String, String> orphan = smsMap(1000L, "orphan", 999L, 0L, 0.0d);
     assertEquals(0, SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(orphan)));
