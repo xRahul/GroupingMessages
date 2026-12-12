@@ -60,6 +60,14 @@ public final class DatabaseBackup {
    *     the live database may then be closed but its previous content stays intact
    */
   public static void importDb(Context context) throws IOException {
+    // Hold the AppDatabase lock for the whole copy+install so the first-open
+    // orphan sweep in AppDatabase.get() can never delete the temp mid-copy.
+    synchronized (AppDatabase.class) {
+      importDbLocked(context);
+    }
+  }
+
+  private static void importDbLocked(Context context) throws IOException {
     File sd = context.getExternalFilesDir(null);
     File backupDB = new File(sd, BACKUP_DB_PATH);
     if (!backupDB.isFile()) {
@@ -143,6 +151,18 @@ public final class DatabaseBackup {
   }
 
   public static void importFrom(Context context, InputStream in, char[] passphrase)
+      throws IOException {
+    // Same lock as the first-open orphan sweep (AppDatabase.get): the counted
+    // copy and decrypt below write the very temp files the sweep deletes, so
+    // the whole import runs under synchronized(AppDatabase.class). Readers
+    // block on AppDatabase.get() for the duration; installCandidate and
+    // AppDatabase.get() re-enter the lock on this thread.
+    synchronized (AppDatabase.class) {
+      importFromLocked(context, in, passphrase);
+    }
+  }
+
+  private static void importFromLocked(Context context, InputStream in, char[] passphrase)
       throws IOException {
     File currentDB = context.getDatabasePath(DatabaseContract.DATABASE_NAME);
     File container = importContainerTmp(currentDB);

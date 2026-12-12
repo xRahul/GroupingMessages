@@ -609,6 +609,98 @@ public class DatabaseBackupImportTest {
     assertLiveProbe("live");
   }
 
+  // Blocks mid-copy (after serving >=200 bytes in small reads) until released.
+  private static final class BlockingStream extends InputStream {
+    private final ByteArrayInputStream delegate;
+    private long served;
+    private boolean blockedOnce;
+    final java.util.concurrent.CountDownLatch blocked =
+        new java.util.concurrent.CountDownLatch(1);
+    final java.util.concurrent.CountDownLatch release =
+        new java.util.concurrent.CountDownLatch(1);
+
+    BlockingStream(byte[] data) {
+      delegate = new ByteArrayInputStream(data);
+    }
+
+    @Override
+    public int read() throws IOException {
+      byte[] one = new byte[1];
+      int n = read(one, 0, 1);
+      return n < 0 ? -1 : one[0] & 0xFF;
+    }
+
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+      if (served >= 200 && !blockedOnce) {
+        blockedOnce = true;
+        blocked.countDown();
+        try {
+          release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IOException(e);
+        }
+      }
+      int n = delegate.read(b, off, Math.min(len, 64));
+      if (n > 0) {
+        served += n;
+      }
+      return n;
+    }
+  }
+
+  // I2: a concurrent cold-start first AppDatabase.get() must not sweep the
+  // import temp files while the counted copy is still writing them.
+  @Test
+  public void concurrentColdStartOpenDoesNotSweepInFlightImport() throws Exception {
+    ConfigDao.put(ctx, PROBE_KEY, "imported-value");
+    byte[] plain = exportPlainBytes();
+    ConfigDao.put(ctx, PROBE_KEY, "live");
+    java.lang.reflect.Field swept =
+        AppDatabase.class.getDeclaredField("importOrphanSweepDone");
+    swept.setAccessible(true);
+    swept.setBoolean(null, false);
+
+    BlockingStream stream = new BlockingStream(plain);
+    java.util.concurrent.atomic.AtomicReference<Throwable> importError =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    Thread importer = new Thread(() -> {
+      try {
+        DatabaseBackup.importFrom(ctx, stream, null);
+      } catch (Throwable t) {
+        importError.set(t);
+      }
+    });
+    importer.start();
+    assertTrue("import copy should reach its blocking read",
+        stream.blocked.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+    java.util.concurrent.CountDownLatch getterDone =
+        new java.util.concurrent.CountDownLatch(1);
+    Thread getter = new Thread(() -> {
+      try {
+        AppDatabase.get(ctx);
+      } catch (Throwable ignored) {
+        // completion, not the getter result, is what the release below waits on
+      } finally {
+        getterDone.countDown();
+      }
+    });
+    getter.start();
+    // Old behavior: the getter's first-open sweep deletes the in-flight temp
+    // and finishes promptly. Fixed behavior: it waits for the import lock.
+    getterDone.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+    stream.release.countDown();
+    importer.join(20000);
+    getter.join(20000);
+    assertFalse("import thread must finish", importer.isAlive());
+    assertEquals("concurrent cold-start open must not lose the in-flight import: "
+        + importError.get(), null, importError.get());
+    assertLiveProbe("imported-value");
+    assertNoImportTemps();
+  }
+
   @Test
   public void appDatabaseOpenSweepsOrphanImportTemps() throws Exception {
     java.lang.reflect.Field swept =
