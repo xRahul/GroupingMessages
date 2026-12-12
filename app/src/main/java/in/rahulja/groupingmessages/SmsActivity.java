@@ -70,6 +70,7 @@ public class SmsActivity extends AppCompatActivity {
   private ActionMode selectionActionMode;
   private SmsListArrayAdapter smsItemsAdapter;
   private SmsListViewModel smsListViewModel;
+  Snackbar pendingUndoSnackbar;
   private boolean applyingRestoredQuery;
   private int pendingScrollPosition = RecyclerView.NO_POSITION;
   private int pendingScrollOffset;
@@ -493,17 +494,33 @@ public class SmsActivity extends AppCompatActivity {
   }
 
   private void showPendingUndoDelete(List<Map<String, String>> snapshot) {
-    if (snapshot == null || snapshot.isEmpty() || isFinishing() || isDestroyed()) {
+    if (snapshot == null || snapshot.isEmpty()) {
+      dismissPendingUndoSnackbar();
       return;
     }
+    if (isFinishing() || isDestroyed()) {
+      return;
+    }
+    long remainingMs = smsListViewModel.pendingUndoRemainingMs();
+    if (remainingMs <= 0) {
+      dismissPendingUndoSnackbar();
+      return;
+    }
+    int durationMs = (int) Math.min(remainingMs, SmsListViewModel.UNDO_WINDOW_MS);
     View root = findViewById(R.id.root);
-    Snackbar.make(root,
+    pendingUndoSnackbar = Snackbar.make(root,
             getResources().getQuantityString(
                 R.plurals.deleted_count, snapshot.size(), snapshot.size()),
             Snackbar.LENGTH_LONG)
-        .setDuration((int) SmsListViewModel.UNDO_WINDOW_MS)
-        .setAction(R.string.undo, v -> smsListViewModel.restorePendingUndo())
-        .show();
+        .setDuration(durationMs)
+        .setAction(R.string.undo, v -> smsListViewModel.restorePendingUndo());
+    pendingUndoSnackbar.show();
+  }
+
+  private void dismissPendingUndoSnackbar() {
+    if (pendingUndoSnackbar != null) {
+      pendingUndoSnackbar.dismiss();
+    }
   }
 
   private void showUndoDelete(List<Map<String, String>> snapshot) {
@@ -678,6 +695,7 @@ public class SmsActivity extends AppCompatActivity {
 
   @Override
   public void onDestroy() {
+    dismissPendingUndoSnackbar();
     searchHandler.removeCallbacksAndMessages(null);
     searchGeneration++;
     llm = null;

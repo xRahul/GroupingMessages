@@ -27,6 +27,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
@@ -526,5 +527,129 @@ public class SmsListViewModelTest {
     vm.restorePendingUndo();
     runPendingWorkToCompletion();
     assertEquals(1, SmsDao.getAll(ctx).size());
+  }
+
+  private Sms smsByBody(String body) {
+    for (Map<String, String> row : SmsDao.getAll(ctx)) {
+      if (body.equals(row.get(DatabaseContract.Sms.KEY_BODY))) {
+        return smsFromMap(row);
+      }
+    }
+    throw new IllegalStateException("no sms with body " + body);
+  }
+
+  @Test
+  public void batchDeleteCommitsPriorSwipeSnapshot() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "News");
+    insertSms(1000L, "swiped first", categoryId);
+    insertSms(2000L, "batch deleted", categoryId);
+    Sms swiped = smsByBody("swiped first");
+    Sms batched = smsByBody("batch deleted");
+
+    androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
+    SmsListViewModel vm = new SmsListViewModel(getApplication(), handle);
+    vm.swipeDelete(swiped, categoryId);
+    runPendingWorkToCompletion();
+    assertTrue(vm.hasLiveUndo());
+
+    AtomicReference<List<Map<String, String>>> batchSnapshot = new AtomicReference<>();
+    vm.deleteSms(Collections.singletonList(batched.getId()), categoryId, batchSnapshot::set);
+    runPendingWorkToCompletion();
+
+    assertEquals(0, SmsDao.getAll(ctx).size());
+    assertNotNull(batchSnapshot.get());
+    assertEquals("batch deleted",
+        batchSnapshot.get().get(0).get(DatabaseContract.Sms.KEY_BODY));
+    // one live snapshot max: the batch delete committed the prior swipe undo
+    assertFalse(vm.hasLiveUndo());
+    assertEquals(null, handle.get(SmsListViewModel.KEY_UNDO_SNAPSHOT));
+    assertEquals(null, vm.getPendingUndo().getValue());
+
+    // recreation must not re-offer the swiped row
+    SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
+    runPendingWorkToCompletion();
+    assertFalse(recreated.hasLiveUndo());
+    assertEquals(null, recreated.getPendingUndo().getValue());
+  }
+
+  @Test
+  public void queuedExpiredSwipeDoesNotOfferUndo() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "News");
+    insertSms(1000L, "queued swipe", categoryId);
+    Sms sms = smsByBody("queued swipe");
+
+    androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
+    SmsListViewModel vm = new SmsListViewModel(getApplication(), handle);
+
+    CountDownLatch blockerStarted = new CountDownLatch(1);
+    CountDownLatch releaseBlocker = new CountDownLatch(1);
+    AppExecutors.disk(() -> {
+      blockerStarted.countDown();
+      try {
+        releaseBlocker.await(10, TimeUnit.SECONDS);
+      } catch (InterruptedException ignored) {
+      }
+    });
+    assertTrue(blockerStarted.await(10, TimeUnit.SECONDS));
+
+    vm.swipeDelete(sms, categoryId);
+    // disk queue delay pushes execution past the captured deadline
+    ShadowSystemClock.advanceBy(4, TimeUnit.SECONDS);
+    releaseBlocker.countDown();
+    runPendingWorkToCompletion();
+
+    assertEquals(0, SmsDao.getAll(ctx).size());
+    assertFalse(vm.hasLiveUndo());
+    assertEquals(null, vm.getPendingUndo().getValue());
+  }
+
+  @Test
+  public void remainingUndoMsPureFunction() {
+    assertEquals(2000L, SmsListViewModel.remainingUndoMs(1000L, 4000L, 2000L));
+    assertEquals(1L, SmsListViewModel.remainingUndoMs(1000L, 4000L, 3999L));
+    assertEquals(0L, SmsListViewModel.remainingUndoMs(1000L, 4000L, 4000L));
+    assertEquals(0L, SmsListViewModel.remainingUndoMs(1000L, 4000L, 9000L));
+    // reboot: monotonic reset below creation time leaves no remaining window
+    assertEquals(0L, SmsListViewModel.remainingUndoMs(1000000L, 1003000L, 2000L));
+  }
+
+  @Test
+  public void rebindLateRemainingMsReflectsPersistedDeadline() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "News");
+    Map<String, String> row = insertSms(1000L, "rebind late", categoryId);
+    long id = Long.parseLong(row.get(DatabaseContract.Sms._ID));
+    List<Map<String, String>> snapshot = SmsDao.getByIds(ctx, Collections.singletonList(id));
+    SmsDao.deleteSmsByIds(ctx, Collections.singletonList(id));
+
+    long nowElapsed = android.os.SystemClock.elapsedRealtime();
+    androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
+    seedUndoHandle(handle, snapshot, categoryId, nowElapsed - 1800L, nowElapsed + 1200L,
+        System.currentTimeMillis() + 1200L);
+
+    SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
+    runPendingWorkToCompletion();
+
+    assertNotNull(recreated.getPendingUndo().getValue());
+    long remaining = recreated.pendingUndoRemainingMs();
+    assertTrue("remaining must be positive and within the seeded window, was " + remaining,
+        remaining > 0L && remaining <= 1200L);
+  }
+
+  @Test
+  public void expiredSnapshotHasZeroRemainingMs() throws InterruptedException {
+    long categoryId = CategoryDao.insert(ctx, "News");
+    Map<String, String> row = insertSms(1000L, "expired remaining", categoryId);
+    long id = Long.parseLong(row.get(DatabaseContract.Sms._ID));
+    List<Map<String, String>> snapshot = SmsDao.getByIds(ctx, Collections.singletonList(id));
+    SmsDao.deleteSmsByIds(ctx, Collections.singletonList(id));
+
+    long nowElapsed = android.os.SystemClock.elapsedRealtime();
+    androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
+    seedUndoHandle(handle, snapshot, categoryId, nowElapsed - 5000L, nowElapsed - 1000L,
+        System.currentTimeMillis() - 1000L);
+
+    SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
+    runPendingWorkToCompletion();
+    assertEquals(0L, recreated.pendingUndoRemainingMs());
   }
 }

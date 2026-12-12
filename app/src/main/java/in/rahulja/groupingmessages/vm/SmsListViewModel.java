@@ -162,6 +162,26 @@ public class SmsListViewModel extends AndroidViewModel {
     return nowElapsedMs >= deadlineElapsedMs;
   }
 
+  /** Milliseconds of undo window left at {@code nowElapsedMs}; 0 once expired. */
+  public static long remainingUndoMs(long createdElapsedMs, long deadlineElapsedMs,
+      long nowElapsedMs) {
+    if (isUndoExpired(createdElapsedMs, deadlineElapsedMs, nowElapsedMs)) {
+      return 0L;
+    }
+    return deadlineElapsedMs - nowElapsedMs;
+  }
+
+  /** Remaining undo window for the stored snapshot; 0 when absent or expired. */
+  public long pendingUndoRemainingMs() {
+    synchronized (undoLock) {
+      if (snapshotValue() == null) {
+        return 0L;
+      }
+      return remainingUndoMs(longValue(KEY_UNDO_CREATED_ELAPSED_MS, 0L),
+          longValue(KEY_UNDO_DEADLINE_ELAPSED_MS, 0L), SystemClock.elapsedRealtime());
+    }
+  }
+
   public boolean hasLiveUndo() {
     synchronized (undoLock) {
       return readLiveUndoLocked(SystemClock.elapsedRealtime()) != null;
@@ -195,6 +215,7 @@ public class SmsListViewModel extends AndroidViewModel {
   public void deleteSms(List<Long> ids, long categoryId, DeleteCallback callback) {
     Application application = getApplication();
     runOnDisk(() -> {
+      commitPriorUndoOnDisk();
       try {
         List<Map<String, String>> snapshot = SmsDao.getByIds(application, ids);
         SmsDao.deleteSmsByIds(application, ids);
@@ -244,13 +265,11 @@ public class SmsListViewModel extends AndroidViewModel {
           return;
         }
         SmsDao.deleteSmsByIds(application, ids);
+        commitPriorUndoOnDisk();
         storeUndoLocked(snapshot, categoryId, createdElapsedMs, deadlineElapsedMs,
             deadlineWallMs);
         refreshList(application, categoryId);
-        AppExecutors.main(() -> {
-          pendingUndo.setValue(copyOf(snapshot));
-          schedulePurgeWakeup();
-        });
+        AppExecutors.main(this::postPendingUndoOffer);
       } catch (Throwable t) {
         refreshList(application, categoryId);
         throw t;
@@ -308,10 +327,49 @@ public class SmsListViewModel extends AndroidViewModel {
         cancelPurgeWakeup();
       });
     } else if (reofferLiveUndo && liveSnapshot != null && !liveSnapshot.isEmpty()) {
-      final List<Map<String, String>> offer = liveSnapshot;
+      AppExecutors.main(this::postPendingUndoOffer);
+    }
+  }
+
+  /**
+   * Posts the undo offer on main only if the stored snapshot is still live
+   * at post time; a snapshot that expired while queued behind disk work is
+   * never offered (born-expired offers are dropped, purge wakeup scheduled
+   * at zero remaining so the sweep clears it promptly).
+   */
+  private void postPendingUndoOffer() {
+    PendingUndo live;
+    synchronized (undoLock) {
+      live = readLiveUndoLocked(SystemClock.elapsedRealtime());
+    }
+    if (live == null) {
+      pendingUndo.setValue(null);
+      schedulePurgeWakeup();
+      return;
+    }
+    pendingUndo.setValue(live.snapshot);
+    schedulePurgeWakeup();
+  }
+
+  /**
+   * The one shared commit-prior step: discards any stored swipe snapshot
+   * (its deletion stands) and clears its offer. Runs on the disk thread at
+   * the head of every new delete (batch or single swipe), so at most one
+   * live snapshot ever exists and recreation never re-offers a committed
+   * row. No second snapshot store is involved.
+   */
+  private void commitPriorUndoOnDisk() {
+    boolean hadSnapshot;
+    synchronized (undoLock) {
+      hadSnapshot = savedStateHandle.get(KEY_UNDO_SNAPSHOT) != null;
+      if (hadSnapshot) {
+        clearUndoLocked();
+      }
+    }
+    if (hadSnapshot) {
       AppExecutors.main(() -> {
-        pendingUndo.setValue(offer);
-        schedulePurgeWakeup();
+        pendingUndo.setValue(null);
+        cancelPurgeWakeup();
       });
     }
   }
