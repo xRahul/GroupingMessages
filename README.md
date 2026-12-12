@@ -5,6 +5,7 @@
 [![GitHub license](https://img.shields.io/github/license/xRahul/GroupingMessages.svg)](https://github.com/xRahul/GroupingMessages/blob/master/LICENSE)
 [![GitHub issues](https://img.shields.io/github/issues/xRahul/GroupingMessages.svg)](https://github.com/xRahul/GroupingMessages/issues)
 [![Releases](https://img.shields.io/github/release/xRahul/GroupingMessages.svg)](https://github.com/xRahul/GroupingMessages/releases/latest)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/xRahul/GroupingMessages/badge)](https://scorecard.dev/viewer/?uri=github.com/xRahul/GroupingMessages)
 
 An Android app that automatically categorizes your SMS into categories of your choice.
 
