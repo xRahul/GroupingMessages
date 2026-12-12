@@ -169,11 +169,32 @@ one-owner duplication, coverage diffs) plus its fixture tests in
 
 ## TD9 Deferred decisions
 
-- **Room (N1)** deferred until recorded baselines justify migration;
-  entry criteria are recorded here when the Task 9 baselines exist.
+- **Room (N1)** deferred until recorded baselines justify migration.
+  Entry criteria (any one, measured on a device or the instrumented
+  leg, never from Robolectric query plans alone): a device query plan
+  shows a full scan on a hot DAO path; the paged-refresh sort recorded
+  in Task 9 dominates device timing after the composite-index option
+  is weighed; the first-chunk latency ceiling in
+  [TD8](#td8-verification-matrix) is breached on the instrumented leg;
+  or schema evolution outgrows the hand-written validation and
+  migration machinery in TD2. Recorded baseline status: no device
+  first-chunk measurement exists yet (the Task 9 sweep is
+  instrumented-CI/manual only), so this absence is itself the current
+  record. Any eventual migration goes through the TD2 rules with a
+  schema-version bump.
 - **Paging / WorkManager / background sync (N2)** deferred; keyset paging
-  in TD3/TD4 is the interim bound. No background-ingest promise (PRD
-  non-goal).
+  in TD3 is the interim bound. No background-ingest promise (PRD
+  non-goal). Entry criteria: for the Paging UI, device evidence that
+  whole-list accumulation in `refreshList` or per-chunk whole-list
+  filtering measurably hurts responsiveness at real inbox sizes; for
+  WorkManager/background sync, a PRD change lifting the
+  no-background-ingest non-goal, explicit opt-in, and acceptance of
+  the Android 17 OTP delay recorded in [PLATFORM](PLATFORM.md) (no
+  instant-categorization promise). Until then keyset pages and
+  chunked scoring are the bound.
+- **Toolchain patches** are recorded in
+  [PLATFORM](PLATFORM.md#current-decision); bumps are sequential, one
+  component per commit, with Gate L after each.
 - **SQLCipher for the live DB** rejected by default; revisit trigger is a
   product requirement to protect data at rest on rooted devices.
   Rationale owned by [SECURITY](../SECURITY.md#at-rest-encryption-decision).

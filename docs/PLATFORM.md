@@ -1,6 +1,6 @@
 # Platform policy
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-12
 **Current:** `minSdk 24`, `compileSdk 36`, `targetSdk 36` (build.gradle:minSdkVersion)
 **Decision owner:** project maintainer
 
@@ -19,6 +19,23 @@ dependency upgrade.
 
 This is a product decision, not a build limitation: the current AGP
 supports Android 17.
+
+Toolchain record, verified against vendor/Maven metadata on
+2026-12-12 (patch bumps land one component per commit, Gate L after
+each; pre-release tracks are not adopted):
+
+- AGP 9.5.3 (gradle/libs.versions.toml:agp)
+- Gradle wrapper: `gradle/wrapper/gradle-wrapper.properties`
+  (`distributionUrl` pins the distribution)
+- Mockito 5.25.0 (gradle/libs.versions.toml:mockito)
+- Robolectric 4.18.1 (gradle/libs.versions.toml:robolectric)
+- Lifecycle 2.11.1 (gradle/libs.versions.toml:lifecycle)
+
+Robolectric and Lifecycle had no newer stable patch at verification,
+so they were not bumped. JitPack reachability was checked the same
+day: colorpicker resolves from JitPack, while simmetrics-core is
+served from Maven Central (JitPack answers that it is available
+there); see the Task 12 report for statuses.
 
 ## Android 17 OTP rules
 
