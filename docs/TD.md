@@ -116,6 +116,10 @@ All workflows in `.github/workflows/`:
   schedule; results to code scanning.
 - `osv.yml` — OSV-Scanner dependency scan; report artifact. Advisory
   until lockfiles/baseline exist.
+- `scorecard.yml` — OpenSSF Scorecard analysis (weekly + on push);
+  SARIF to code scanning, results published to the Scorecard API.
+- `gitleaks.yml` — secret scan of full git history (MIT binary, pinned
+  version + sha256); red means a secret must be investigated.
 - `master_debug_release.yml` — rolling debug APK prerelease on pushes to
   main/master and manual dispatch.
 
