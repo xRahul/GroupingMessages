@@ -279,7 +279,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-      # actions: write: gh workflow run store.yml dispatch only (:311)
+      # actions: write: gh workflow run store.yml dispatch only (:336)
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -300,7 +300,7 @@ jobs:
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          path: .
+          path: dist
           format: cyclonedx-json
           output-file: dist/sbom.cyclonedx.json
           upload-artifact: false
