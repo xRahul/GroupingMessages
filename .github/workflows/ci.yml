@@ -42,8 +42,6 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,11 +74,16 @@ jobs:
           path: app/build/reports/tests/
           retention-days: 7
       - name: Sonar Scan (gated on SONAR_TOKEN secret)
-        if: ${{ env.SONAR_TOKEN != '' }}
         env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
           SONAR_ORG: ${{ secrets.SONAR_ORG }}
-        run: ./gradlew sonar --stacktrace
+        run: |
+          if [ -z "${SONAR_TOKEN:-}" ]; then
+            echo "SONAR_TOKEN not set; skipping Sonar scan."
+            exit 0
+          fi
+          ./gradlew sonar --stacktrace
 
   build-check:
     runs-on: ubuntu-24.04

@@ -1,3 +1,4 @@
+> Historical plan superseded; current platform figures: [docs/PLATFORM.md](PLATFORM.md)
 > Historical snapshot — not the source of truth. Current SSOT: [README](../README.md) · [PRD](../docs/PRD.md) · [TD](../docs/TD.md).
 > Owners: product [PRD](../docs/PRD.md) · design [TD](../docs/TD.md) · architecture [ARCHITECTURE](../docs/ARCHITECTURE.md) · security [SECURITY](../SECURITY.md).
 > Do not edit figures here; update the owner document instead.
