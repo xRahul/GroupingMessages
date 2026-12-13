@@ -82,6 +82,28 @@ android {
 
 configurations.configureEach {
     exclude group: 'com.google.guava', module: 'listenablefuture'
+
+    // OSV forces (versions in gradle/libs.versions.toml). simmetrics-core 4.1.1 (latest
+    // release) pulls guava 19.0, flagged by GHSA-xxph-c9ww-hj94 et al.; 33.7.2-jre is the
+    // first fixed release and already the version on the unit-test classpath (robolectric),
+    // where simmetrics Levenshtein is exercised against it.
+    resolutionStrategy {
+        force "${libs.guava.get().group}:${libs.guava.get().name}:${libs.guava.get().version}"
+    }
+
+    // AGP lint-tool classpath only (not shipped): bump its bundled vulnerable versions
+    // (commons-lang3 GHSA-j288-q9x7-2f5v, httpclient GHSA-7r82-7xv7-xcpj, bouncycastle
+    // GHSA-wg6q-6289-32hp / GHSA-qp49-qgx5-5m26). First fixed releases; BC aligned to the
+    // 1.86 already on the unit-test classpath.
+    if (name == 'androidLintTool') {
+        resolutionStrategy {
+            force "${libs.commonsLang3.get().group}:${libs.commonsLang3.get().name}:${libs.commonsLang3.get().version}",
+                  "${libs.httpclient.get().group}:${libs.httpclient.get().name}:${libs.httpclient.get().version}",
+                  "${libs.bcprovJdk18on.get().group}:${libs.bcprovJdk18on.get().name}:${libs.bcprovJdk18on.get().version}",
+                  "${libs.bcpkixJdk18on.get().group}:${libs.bcpkixJdk18on.get().name}:${libs.bcpkixJdk18on.get().version}",
+                  "${libs.bcutilJdk18on.get().group}:${libs.bcutilJdk18on.get().name}:${libs.bcutilJdk18on.get().version}"
+        }
+    }
 }
 
 dependencies {
