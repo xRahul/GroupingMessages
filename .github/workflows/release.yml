@@ -307,4 +307,5 @@ jobs:
       - name: Dispatch store validation
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run store.yml --ref master -f tag="${{ needs.version.outputs.tag }}"
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh workflow run store.yml --ref master -f tag="$TAG"
