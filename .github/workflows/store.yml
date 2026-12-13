@@ -1,8 +1,6 @@
 name: Store Metadata and APK Validation
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -14,18 +12,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: store-${{ github.event.release.tag_name || inputs.tag }}
+  group: store-${{ github.workflow }}-${{ github.ref }}-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   validate:
     name: Validate Fastlane, F-Droid recipe, and APK
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.release.prerelease == false && startsWith(github.event.release.tag_name, 'v')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +33,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install validation dependencies
-        run: pip install --disable-pip-version-check pyyaml pillow
+        run: pip install --require-hashes -r requirements-store.txt
 
       - name: Validate Fastlane metadata
         run: |

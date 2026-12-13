@@ -279,8 +279,13 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      # actions: write: gh workflow run store.yml dispatch only (:311)
       actions: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.version.outputs.tag }}
       - name: Download release artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -292,14 +297,34 @@ jobs:
         with:
           subject-path: 'dist/*.apk'
 
+      - name: Generate SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: dist/sbom.cyclonedx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign release APK (keyless cosign)
+        env:
+          VERSION_NAME: ${{ needs.version.outputs.version_name }}
+        run: cosign sign-blob --yes --bundle "dist/in.rahulja.groupingmessages-${VERSION_NAME}.apk.sigstore.json" dist/*.apk
+
       - name: Publish release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        # zizmor: ignore[superfluous-actions] intentional release publishing
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           name: Grouping Messages ${{ needs.version.outputs.version_name }}
           files: |
             dist/*.apk
             dist/*.apk.sha256
+            dist/*.apk.sigstore.json
+            dist/sbom.cyclonedx.json
           draft: false
           prerelease: false
           generate_release_notes: true
