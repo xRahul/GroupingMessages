@@ -1,21 +1,8 @@
 flowchart TB
-    inbox["SMS inbox"]
-    classifier["On-device classifier<br/>TF-IDF + trigrams"]
-    score{"Score vs categories"}
-    category["Category<br/>(above threshold)"]
-    unknown["Unknown<br/>(below threshold)"]
-    ui["App UI"]
-    correction["User correction"]
-    retrain["Retrain classifier"]
-    db[("SQLite database")]
-
-    inbox --> classifier
-    classifier --> score
-    score --> category
-    score --> unknown
-    category --> ui
-    unknown --> ui
-    ui --> correction
-    correction --> retrain
-    retrain --> classifier
-    classifier <--> db
+  sms["SMS arrives"] --> classifier["On-device classifier<br/>TF-IDF + character trigrams"]
+  classifier --> category["Category<br/>above threshold"]
+  classifier --> unknown["Unknown<br/>below threshold"]
+  category --> ui["App UI"]
+  unknown --> ui
+  ui --> correction["Your correction retrains<br/>updates the classifier"]
+  correction --> classifier
