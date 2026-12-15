@@ -1,1 +1,62 @@
-{"title":"Grouping Messages","shortTitle":"Grouping Messages","slug":"grouping-messages","tagline":"Categorize SMS on-device. No analytics, no cloud, no account.","summary":"Your inbox piles up with banks, deliveries, OTPs and spam. Grouping Messages sorts every SMS into categories you choose, entirely on your phone — move a message once, and similar ones follow automatically.","features":["Sorts SMS into your own categories the moment you open the app","Teach it once: move a message and similar ones follow","Search across categories by text, sender or contact","Backup and restore your categories, optionally encrypted"],"stack":["Kotlin","Android","SQLite"],"kind":"android-app","image":{"src":"fastlane/metadata/android/en-US/phoneScreenshots/1.png","width":1080,"height":2400,"crop":{"x":0,"y":0.04,"w":1,"h":0.94}},"imageAlt":"Grouping Messages category list with sorted SMS conversations","diagram":{"src":"docs/showcase/architecture.svg","alt":"Grouping Messages architecture diagram"},"diagramAlt":"Flow from SMS inbox through on-device classifier to categories and correction training","architecture":"SMS from the inbox are scored on-device by a hybrid classifier (word TF-IDF cosine plus character-trigram similarity). Messages above the threshold land in the user category, the rest in Unknown. Corrections retrain and can propagate to similar stored messages, all in a local SQLite database.","links":{}}
+{
+  "title": "Grouping Messages",
+  "shortTitle": "Grouping Messages",
+  "slug": "grouping-messages",
+  "tagline": "Categorize SMS on-device. No analytics, no cloud, no account.",
+  "summary": "Your inbox piles up with banks, deliveries, OTPs and spam. Grouping Messages sorts every SMS into categories you choose, entirely on your phone — move a message once, and similar ones follow automatically.",
+  "features": [
+    "Sorts SMS into your own categories the moment you open the app",
+    "Teach it once: move a message and similar ones follow",
+    "Search across categories by text, sender or contact",
+    "Backup and restore your categories, optionally encrypted"
+  ],
+  "stack": [
+    "Kotlin",
+    "Android",
+    "SQLite"
+  ],
+  "kind": "android-app",
+  "image": {
+    "src": "fastlane/metadata/android/en-US/phoneScreenshots/1.png",
+    "width": 1080,
+    "height": 2400,
+    "crop": {
+      "x": 0,
+      "y": 0.04,
+      "w": 1,
+      "h": 0.94
+    }
+  },
+  "imageAlt": "Grouping Messages category list with sorted SMS conversations",
+  "diagram": {
+    "src": "docs/showcase/architecture.svg",
+    "alt": "Grouping Messages architecture diagram"
+  },
+  "diagramAlt": "Flow from SMS inbox through on-device classifier to categories and correction training",
+  "architecture": "SMS from the inbox are scored on-device by a hybrid classifier (word TF-IDF cosine plus character-trigram similarity). Messages above the threshold land in the user category, the rest in Unknown. Corrections retrain and can propagate to similar stored messages, all in a local SQLite database.",
+  "links": {
+    "releases": "https://github.com/xRahul/GroupingMessages/releases/latest"
+  },
+  "license": "Apache-2.0",
+  "problem": "Inboxes fill with a mix of bank alerts, deliveries, OTPs and spam. Finding the message that matters means scrolling through hundreds of unrelated texts — and cloud categorization would mean handing your messages to a third party.",
+  "architectureLay": "Every message is scored on the phone itself, then filed under the category you taught it. Your corrections retrain the model, so grouping gets sharper with use.",
+  "decisions": [
+    "An on-device hybrid classifier (word TF-IDF plus character trigrams) keeps messages private and works with no network.",
+    "SQLite storage with integrity checks keeps the database portable and inspectable.",
+    "The update check is opt-in, so a default install makes no network calls."
+  ],
+  "faqs": [
+    {
+      "q": "Does it send my messages anywhere?",
+      "a": "No. Categorization runs entirely on the device against a local SQLite database. The only network call is an opt-in update check against GitHub releases."
+    },
+    {
+      "q": "How does it learn my categories?",
+      "a": "Move a message into a category once. A hybrid word and character-similarity classifier scores new messages against your examples, and corrections can propagate to similar stored messages."
+    },
+    {
+      "q": "Can I back up my data?",
+      "a": "Yes. Export and restore through the system file picker, with optional passphrase encryption (AES-256-GCM)."
+    }
+  ]
+}
