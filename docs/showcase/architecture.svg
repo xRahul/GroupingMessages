@@ -17,20 +17,20 @@
     <text class="dsub" x="200.0" y="171" text-anchor="middle">TF-IDF + character trigrams</text>
   </g>
   <path class="dedge dedge-plain" d="M200 190 V205"/>
-  <path class="dedge" marker-end="url(#diag-arrow)" d="M200 205 H115 V218"/>
-  <path class="dedge" marker-end="url(#diag-arrow)" d="M200 205 H285 V218"/>
+  <path class="dedge" marker-end="url(#diag-arrow)" d="M200 205 H110 V218"/>
+  <path class="dedge" marker-end="url(#diag-arrow)" d="M200 205 H290 V218"/>
   <g>
-    <rect class="dbox" x="40" y="218" width="150" height="78" rx="14"/>
-    <text class="dtitle" x="115.0" y="252" text-anchor="middle">Category</text>
-    <text class="dsub" x="115.0" y="277" text-anchor="middle">above threshold</text>
+    <rect class="dbox" x="26" y="218" width="168" height="78" rx="14"/>
+    <text class="dtitle" x="110" y="252" text-anchor="middle">Category</text>
+    <text class="dsub" x="110" y="277" text-anchor="middle">matched</text>
   </g>
   <g>
-    <rect class="dbox" x="210" y="218" width="150" height="78" rx="14"/>
-    <text class="dtitle" x="285.0" y="252" text-anchor="middle">Unknown</text>
-    <text class="dsub" x="285.0" y="277" text-anchor="middle">below threshold</text>
+    <rect class="dbox" x="206" y="218" width="168" height="78" rx="14"/>
+    <text class="dtitle" x="290" y="252" text-anchor="middle">Unknown</text>
+    <text class="dsub" x="290" y="277" text-anchor="middle">unmatched</text>
   </g>
-  <path class="dedge dedge-plain" d="M115 296 V311 H200"/>
-  <path class="dedge dedge-plain" d="M285 296 V311 H200"/>
+  <path class="dedge dedge-plain" d="M110 296 V311 H200"/>
+  <path class="dedge dedge-plain" d="M290 296 V311 H200"/>
   <path class="dedge" marker-end="url(#diag-arrow)" d="M200 311 V324"/>
   <g>
     <rect class="dbox" x="40" y="324" width="320" height="64" rx="14"/>
