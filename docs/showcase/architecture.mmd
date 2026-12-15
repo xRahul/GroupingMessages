@@ -1,0 +1,21 @@
+flowchart LR
+    inbox["SMS inbox"]
+    classifier["On-device classifier: TF-IDF + trigrams"]
+    score{"Score vs categories"}
+    category["Category (above threshold)"]
+    unknown["Unknown (below threshold)"]
+    ui["App UI"]
+    correction["User correction"]
+    retrain["Retrain classifier"]
+    db[("SQLite database")]
+
+    inbox --> classifier
+    classifier --> score
+    score --> category
+    score --> unknown
+    category --> ui
+    unknown --> ui
+    ui --> correction
+    correction --> retrain
+    retrain --> classifier
+    classifier <--> db
