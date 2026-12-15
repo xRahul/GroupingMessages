@@ -3,7 +3,7 @@
   "shortTitle": "Grouping Messages",
   "slug": "grouping-messages",
   "tagline": "Categorize SMS on-device. No analytics, no cloud, no account.",
-  "summary": "Your inbox piles up with banks, deliveries, OTPs and spam. Grouping Messages sorts every SMS into categories you choose, entirely on your phone — move a message once, and similar ones follow automatically.",
+  "summary": "An Android app that sorts your SMS into categories you choose — fully on-device, with no cloud, account or analytics. Open the app and new messages are filed automatically; move one to the right category and similar messages follow.",
   "features": [
     "Sorts SMS into your own categories the moment you open the app",
     "Teach it once: move a message and similar ones follow",
@@ -19,7 +19,7 @@
   "image": {
     "src": "docs/showcase/hero.png",
     "width": 1080,
-    "height": 788
+    "height": 940
   },
   "imageAlt": "Grouping Messages category tiles with SMS counts",
   "diagram": {
