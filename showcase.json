@@ -11,23 +11,17 @@
     "Backup and restore your categories, optionally encrypted"
   ],
   "stack": [
-    "Kotlin",
+    "Java",
     "Android",
     "SQLite"
   ],
   "kind": "android-app",
   "image": {
-    "src": "fastlane/metadata/android/en-US/phoneScreenshots/1.png",
+    "src": "docs/showcase/hero.png",
     "width": 1080,
-    "height": 2400,
-    "crop": {
-      "x": 0,
-      "y": 0.04,
-      "w": 1,
-      "h": 0.34
-    }
+    "height": 788
   },
-  "imageAlt": "Grouping Messages category list with sorted SMS conversations",
+  "imageAlt": "Grouping Messages category tiles with SMS counts",
   "diagram": {
     "src": "docs/showcase/architecture.svg",
     "alt": "Grouping Messages architecture diagram"
@@ -38,25 +32,40 @@
     "releases": "https://github.com/xRahul/GroupingMessages/releases/latest"
   },
   "license": "Apache-2.0",
-  "problem": "Inboxes fill with a mix of bank alerts, deliveries, OTPs and spam. Finding the message that matters means scrolling through hundreds of unrelated texts — and cloud categorization would mean handing your messages to a third party.",
+  "problem": "Inboxes fill with bank alerts, deliveries, OTPs and spam. Finding the message that matters means scrolling through hundreds of unrelated texts — and cloud sorting would mean handing your messages to a third party.",
   "architectureLay": "Every message is scored on the phone itself, then filed under the category you taught it. Your corrections retrain the model, so grouping gets sharper with use.",
   "decisions": [
-    "An on-device hybrid classifier (word TF-IDF plus character trigrams) keeps messages private and works with no network.",
-    "SQLite storage with integrity checks keeps the database portable and inspectable.",
+    "An on-device hybrid classifier (word TF-IDF plus character trigrams) was chosen over embeddings or cloud ML for offline speed, tiny size and inspectability.",
+    "SQLite storage with integrity checks keeps the database portable and transparent.",
     "The update check is opt-in, so a default install makes no network calls."
   ],
   "faqs": [
     {
+      "q": "Is it free?",
+      "a": "Yes. It is open source under Apache-2.0 and free to install from GitHub releases."
+    },
+    {
       "q": "Does it send my messages anywhere?",
-      "a": "No. Categorization runs entirely on the device against a local SQLite database. The only network call is an opt-in update check against GitHub releases."
+      "a": "No. Sorting happens entirely on your phone with no cloud account; the only network call is an optional update check against GitHub releases."
     },
     {
       "q": "How does it learn my categories?",
-      "a": "Move a message into a category once. A hybrid word and character-similarity classifier scores new messages against your examples, and corrections can propagate to similar stored messages."
+      "a": "Move a message into a category once. The app compares new messages with your examples on-device, and your corrections can update similar stored messages."
     },
     {
-      "q": "Can I back up my data?",
-      "a": "Yes. Export and restore through the system file picker, with optional passphrase encryption (AES-256-GCM)."
+      "q": "Does it replace my SMS app?",
+      "a": "No. It is not a default SMS handler: it reads your inbox to sort messages, and you can review, search and batch-manage them in the app."
+    },
+    {
+      "q": "Which Android versions are supported?",
+      "a": "Android 7.0 (API 24) and newer, targeting Android 16 (API 36)."
     }
-  ]
+  ],
+  "facts": [
+    "Android 7.0+",
+    "Apache-2.0"
+  ],
+  "seoTitle": "Grouping Messages — Offline SMS organizer for Android",
+  "seoDescription": "Grouping Messages sorts SMS into your own categories on your phone — no cloud, no account. Train it once, and similar messages follow.",
+  "programmingLanguage": "Java"
 }

@@ -1,9 +1,9 @@
-flowchart LR
+flowchart TB
     inbox["SMS inbox"]
-    classifier["On-device classifier: TF-IDF + trigrams"]
+    classifier["On-device classifier<br/>TF-IDF + trigrams"]
     score{"Score vs categories"}
-    category["Category (above threshold)"]
-    unknown["Unknown (below threshold)"]
+    category["Category<br/>(above threshold)"]
+    unknown["Unknown<br/>(below threshold)"]
     ui["App UI"]
     correction["User correction"]
     retrain["Retrain classifier"]
