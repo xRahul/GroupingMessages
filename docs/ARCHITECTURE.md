@@ -58,7 +58,10 @@ version-free.
     vocabulary; the schema is unchanged (see [Schema](#schema)).
   - `data/backup/` — raw SQLite export/import (`DatabaseBackup`), encrypted
     container (`BackupCrypto`), and `BackupRepository` stream wrapper; backup
-    file locations stay under `data/backup/` and the swap contract is unchanged
+    files are read/written under `Context.getExternalFilesDir(null)` using
+    `BACKUP_DB_PATH`
+    (`app/src/main/java/in/rahulja/groupingmessages/data/backup/DatabaseBackup.java:BACKUP_DB_PATH`),
+    and the swap contract is unchanged
     (`app/src/main/java/in/rahulja/groupingmessages/data/db/AppDatabase.java:get`).
   - `data/mapping/` — cursor/`ContentValues` mappers (`SmsMapper`,
     `CategoryMapper`, `ConfigEntryMapper`) using `DatabaseContract` constants.
@@ -174,13 +177,13 @@ Per-version column sets (derived from the `CREATE_TABLE` history in
 `DatabaseContract` and cross-checked by `MigrationTest` fixtures):
 
 - **config** (unchanged in every version): `_id, name, value, created_at,
-  updated_at` (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:KEY_ARRAY_V1).
+  updated_at` (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:Config).
 - **category** (unchanged in every version): `_id, name, color, visibility,
   created_at, updated_at`
-  (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:KEY_ARRAY_V1).
+  (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:Category).
 - **sms v1**: `_id, date, person, read, seen, subject, address, body,
   category_id, similar_to, similarity_score, created_at, updated_at`
-  (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:KEY_ARRAY_V1).
+  (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:Sms).
 - **sms v2**: v1 plus `cleaned_sms, visibility, sender_type` (the three
   ALTERs) (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:CHANGES_V2_COLUMNS).
 - **sms v3**: identical columns to v2 — v3 changed indexes only
@@ -191,9 +194,9 @@ Per-version column sets (derived from the `CREATE_TABLE` history in
   repairs orphans, and recreates indexes and the update trigger
   (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java:DATABASE_VERSION).
 
-A backup validator requires the declared version's column set to be a
-subset of the candidate's actual columns; extra columns are allowed and
-handled by column-reality branching at upgrade
+A backup validator requires the declared version's column set to match the
+candidate's actual columns exactly; both missing and extra columns are
+rejected with `IOException`
 (app/src/main/java/in/rahulja/groupingmessages/data/backup/DatabaseBackup.java:validateBackupFile).
 
 - **config** — key/value store (`name` unique, `value`); seeded with `lastSmsTime`.
@@ -237,7 +240,7 @@ link here instead of restating container details; sequence rules live in
 Plaintext is the default export; a passphrase writes the encrypted
 container from `data/backup/BackupCrypto` instead of plaintext SQLite.
 `data/backup/BackupRepository` wraps the stream entry points (`exportTo`,
-`exportEncryptedTo`, `importFrom`) for `ui/SettingsBackupController` and ViewModels.
+`exportEncryptedTo`, `importFrom`) for `ui/SettingsBackupController`.
 
 Container facts (current writes are the v-next format):
 

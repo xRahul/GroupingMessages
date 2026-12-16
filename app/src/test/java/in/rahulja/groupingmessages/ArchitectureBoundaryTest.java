@@ -108,9 +108,8 @@ public class ArchitectureBoundaryTest {
     Pattern rawSql =
         Pattern.compile(
             "(?is)^\\s*(SELECT\\b.*\\bFROM\\b|INSERT\\s+INTO\\b|UPDATE\\s+\\w+\\s+SET\\b|DELETE\\s+FROM\\b|PRAGMA\\s+\\w+)");
-    Pattern fragment =
-        Pattern.compile(
-            "(?i)\\b(WHERE|ORDER\\s+BY|LIMIT|ASC|DESC|SELECT|INSERT|UPDATE|DELETE|PRAGMA|AND|OR)\\b");
+    Pattern conditionalFragment =
+        Pattern.compile("(?i)\\b(WHERE|ORDER\\s+BY|LIMIT|ASC|DESC|AND|OR)\\b");
     Map<String, Integer> counts = new HashMap<>();
     try (Stream<Path> stream = Files.list(dbDir)) {
       List<Path> files =
@@ -123,12 +122,16 @@ public class ArchitectureBoundaryTest {
           assertFalse(
               "raw SQL statement literal in " + file + ": " + literal,
               rawSql.matcher(literal).find());
-          if (literal.length() >= 12 && fragment.matcher(literal).find()) {
+          boolean parameterizedFragment = literal.length() >= 6 && literal.contains("?");
+          boolean conditional =
+              literal.length() >= 8 && conditionalFragment.matcher(literal).find();
+          if (parameterizedFragment || conditional) {
             counts.merge(literal, 1, Integer::sum);
           }
         }
       }
     }
+    assertFalse("expected query-builder fragments to guard", counts.isEmpty());
     for (Map.Entry<String, Integer> entry : counts.entrySet()) {
       assertTrue(
           "duplicated SQL fragment literal: " + entry.getKey() + " x" + entry.getValue(),

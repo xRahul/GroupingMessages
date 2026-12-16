@@ -115,6 +115,25 @@ public class BackupValidatorColumnsTest {
     assertVersionValidation(4, SMS_V4_COLUMNS, "provider_id");
   }
 
+  @Test
+  public void extraColumnIsRejected() throws Exception {
+    File extra = buildFixture("validator-v4-extra.db", 4, SMS_V4_COLUMNS, null);
+    SQLiteDatabase db =
+        SQLiteDatabase.openDatabase(extra.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+    try {
+      db.execSQL("ALTER TABLE sms ADD COLUMN unexpected TEXT");
+    } finally {
+      db.close();
+    }
+    try {
+      DatabaseBackup.validateBackupFile(extra);
+      fail("Expected validation to reject extra sms column");
+    } catch (IOException expected) {
+      String message = expected.getMessage() == null ? "" : expected.getMessage();
+      assertTrue(message, message.contains("extra column") && message.contains("sms.unexpected"));
+    }
+  }
+
   private void assertVersionValidation(int version, String[] smsColumns, String omittedColumn)
       throws IOException {
     File valid = buildFixture("validator-v" + version + "-valid.db", version, smsColumns, null);

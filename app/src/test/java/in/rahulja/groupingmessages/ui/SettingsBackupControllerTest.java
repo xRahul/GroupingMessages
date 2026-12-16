@@ -214,6 +214,17 @@ public class SettingsBackupControllerTest {
   }
 
   @Test
+  public void exportPickerCancelledClearsPendingChoice() {
+    viewModel.setPendingExportChoice(true, "cancel-secret".toCharArray());
+
+    controller.onExportPickerCancelled();
+
+    assertFalse(viewModel.hasPendingExportChoice());
+    assertEquals(0, repository.plainExportCalls);
+    assertEquals(0, repository.encryptedExportCalls);
+  }
+
+  @Test
   public void preferenceClicksPromptBeforeLaunchingPickers() {
     controller.onImportPreferenceClicked();
     AlertDialog importDialog = latestAlertDialog();

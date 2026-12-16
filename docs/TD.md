@@ -213,7 +213,7 @@ Baseline facts absorbed from the Phase-0 stub and later task records;
 counts below are re-derived by formula on the final tree, not copied.
 
 - Java sources: 50 files by formula `find app/src/main/java -name '*.java' | wc -l` (app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:MainActivity).
-- Static unit tests by formula `grep -rn '@Test' app/src/test | wc -l` = 317 occurrences (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Executed counts are generated snapshots recorded in task reports, not pinned in checked docs.
+- Static unit tests by formula `grep -rn '@Test' app/src/test | wc -l` = 319 occurrences (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Executed counts are generated snapshots recorded in task reports, not pinned in checked docs.
 - Unit test files by formula `find app/src/test -name '*.java' | wc -l` = 38 files (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Instrumented test files by formula `find app/src/androidTest -name '*.java' | wc -l` = 3 files (app/src/androidTest/java/in/rahulja/groupingmessages/PlatformInsetsInstrumentedTest.java:PlatformInsetsInstrumentedTest). Files are enumerated in the TD8 matrix.
 - Lint severities come from the generated lint report parsed at verification time; no lint count is pinned in checked docs (generated snapshot, recorded in task reports).
 - Workflows: 11 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name).
