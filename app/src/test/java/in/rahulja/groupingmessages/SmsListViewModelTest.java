@@ -9,6 +9,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Application;
 import android.content.Context;
 import android.os.Looper;
+import in.rahulja.groupingmessages.data.repository.SmsRepository;
 import in.rahulja.groupingmessages.db.AppDatabase;
 import in.rahulja.groupingmessages.db.CategoryDao;
 import in.rahulja.groupingmessages.db.SmsDao;
@@ -694,5 +695,197 @@ public class SmsListViewModelTest {
     SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
     runPendingWorkToCompletion();
     assertEquals(0L, recreated.pendingUndoRemainingMs());
+  }
+
+  @Test
+  public void fakeRepositoryRefreshUsesRepositoryPagesAndDiskThread() throws InterruptedException {
+    assertEquals(SmsDao.PAGE_SIZE, SmsRepository.PAGE_SIZE);
+    FakeSmsRepository fake = new FakeSmsRepository();
+    List<Sms> page = new ArrayList<>();
+    for (int i = 0; i < SmsRepository.PAGE_SIZE; i++) {
+      page.add(new Sms(1000L + i, 7L, 50000L - i, 1, 0, "addr", "body-" + i, 0L));
+    }
+    fake.categoryPageRows = page;
+    Sms allRow = new Sms(2000L, 7L, 60000L, 1, 0, "addr", "all", 0L);
+    fake.allPageRows = Collections.singletonList(allRow);
+    SmsListViewModel vm = new SmsListViewModel(getApplication(), fake);
+
+    vm.refresh(7L);
+    runPendingWorkToCompletion();
+
+    List<Sms> emitted = vm.getSms(7L).getValue();
+    assertNotNull(emitted);
+    assertEquals(SmsRepository.PAGE_SIZE, emitted.size());
+    assertEquals(2, fake.pageLimits.size());
+    assertEquals(Integer.valueOf(SmsRepository.PAGE_SIZE), fake.pageLimits.get(0));
+    assertEquals(Long.valueOf(7L), fake.pageCategoryIds.get(0));
+    assertEquals(Long.valueOf(0L), fake.pageAfterDates.get(0));
+    assertEquals(Long.valueOf(-1L), fake.pageAfterIds.get(0));
+    assertEquals(Integer.valueOf(SmsRepository.PAGE_SIZE), fake.pageLimits.get(1));
+    Sms last = page.get(page.size() - 1);
+    assertEquals(Long.valueOf(last.getDate()), fake.pageAfterDates.get(1));
+    assertEquals(Long.valueOf(last.getId()), fake.pageAfterIds.get(1));
+
+    vm.refresh(SmsListViewModel.ALL_CATEGORIES);
+    runPendingWorkToCompletion();
+
+    assertEquals(1, fake.allPageLimits.size());
+    assertEquals(Integer.valueOf(SmsRepository.PAGE_SIZE), fake.allPageLimits.get(0));
+    assertEquals(Long.valueOf(0L), fake.allPageAfterDates.get(0));
+    assertEquals(Long.valueOf(-1L), fake.allPageAfterIds.get(0));
+    List<Sms> allEmitted = vm.getSms(SmsListViewModel.ALL_CATEGORIES).getValue();
+    assertNotNull(allEmitted);
+    assertEquals(1, allEmitted.size());
+    assertEquals(2000L, allEmitted.get(0).getId());
+    assertAllOnDiskThread(fake.callThreads);
+  }
+
+  @Test
+  public void fakeRepositoryDeleteRestoreReadAndMoveMapResultsOnDiskThread()
+      throws InterruptedException {
+    FakeSmsRepository fake = new FakeSmsRepository();
+    Map<String, String> snapshotRow = smsMap(1000L, "snap", 4L, 0);
+    fake.getByIdsResult = Collections.singletonList(snapshotRow);
+    fake.restoreResult = 3;
+    androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
+    SmsListViewModel vm = new SmsListViewModel(getApplication(), handle, fake);
+
+    vm.markRead(java.util.Arrays.asList(1L, 2L));
+    vm.moveToCategory(java.util.Arrays.asList(3L, 4L), 9L);
+    AtomicReference<List<Map<String, String>>> callback = new AtomicReference<>();
+    vm.deleteSms(Collections.singletonList(5L), 4L, callback::set);
+    runPendingWorkToCompletion();
+
+    assertEquals(java.util.Arrays.asList(1L, 2L), fake.markedReadIds);
+    assertEquals(java.util.Arrays.asList(3L, 4L), fake.changedIds);
+    assertEquals(9L, fake.changedCategoryId);
+    assertEquals(1, fake.deletedBatches.size());
+    assertEquals(Collections.singletonList(5L), fake.deletedBatches.get(0));
+    assertNotNull(callback.get());
+    assertEquals("snap", callback.get().get(0).get(DatabaseContract.Sms.KEY_BODY));
+
+    vm.restoreSms(Collections.singletonList(snapshotRow), 4L);
+    runPendingWorkToCompletion();
+    assertEquals(Integer.valueOf(3), vm.getLastRestoreCount().getValue());
+    assertAllOnDiskThread(fake.callThreads);
+  }
+
+  private static void assertAllOnDiskThread(List<Thread> threads) {
+    assertFalse(threads.isEmpty());
+    Thread mainThread = Looper.getMainLooper().getThread();
+    for (Thread thread : threads) {
+      assertFalse("repository call must run on disk thread", thread == mainThread);
+      assertTrue("disk executor thread is daemon", thread.isDaemon());
+    }
+  }
+
+  private static final class FakeSmsRepository implements SmsRepository {
+    final List<Thread> callThreads = new ArrayList<>();
+    final List<Integer> pageLimits = new ArrayList<>();
+    final List<Long> pageCategoryIds = new ArrayList<>();
+    final List<Long> pageAfterDates = new ArrayList<>();
+    final List<Long> pageAfterIds = new ArrayList<>();
+    final List<Integer> allPageLimits = new ArrayList<>();
+    final List<Long> allPageAfterDates = new ArrayList<>();
+    final List<Long> allPageAfterIds = new ArrayList<>();
+    final List<List<Long>> deletedBatches = new ArrayList<>();
+    final List<Long> markedReadIds = new ArrayList<>();
+    final List<Long> changedIds = new ArrayList<>();
+    long changedCategoryId = -1L;
+    List<Sms> categoryPageRows = Collections.emptyList();
+    List<Sms> allPageRows = Collections.emptyList();
+    List<Map<String, String>> getByIdsResult = Collections.emptyList();
+    int restoreResult;
+
+    private void recordCall() {
+      callThreads.add(Thread.currentThread());
+    }
+
+    @Override
+    public List<Map<String, String>> getSelfTrained(Context context) {
+      recordCall();
+      return Collections.emptyList();
+    }
+
+    @Override
+    public List<Map<String, String>> getByIds(Context context, List<Long> ids) {
+      recordCall();
+      return getByIdsResult;
+    }
+
+    @Override
+    public int restoreSms(Context context, List<Map<String, String>> rows) {
+      recordCall();
+      return restoreResult;
+    }
+
+    @Override
+    public List<Sms> getVisibleByCategoryPage(
+        Context context, long categoryId, long afterDate, long afterId, int limit) {
+      recordCall();
+      pageCategoryIds.add(categoryId);
+      pageAfterDates.add(afterDate);
+      pageAfterIds.add(afterId);
+      pageLimits.add(limit);
+      return pageLimits.size() == 1 ? categoryPageRows : Collections.emptyList();
+    }
+
+    @Override
+    public List<Sms> getAllVisiblePage(Context context, long afterDate, long afterId, int limit) {
+      recordCall();
+      allPageAfterDates.add(afterDate);
+      allPageAfterIds.add(afterId);
+      allPageLimits.add(limit);
+      return allPageRows;
+    }
+
+    @Override
+    public long getInboxWatermark(Context context) {
+      recordCall();
+      return 0L;
+    }
+
+    @Override
+    public void persistInboxWatermark(Context context, long watermarkMs) {
+      recordCall();
+    }
+
+    @Override
+    public InboxStoreResult storeTrainedInboxSmsBatch(
+        Context context,
+        List<Map<String, String>> trainedInboxSms,
+        long watermarkMs,
+        boolean watermarkFrozen) {
+      recordCall();
+      return new InboxStoreResult(0L, watermarkMs, watermarkFrozen);
+    }
+
+    @Override
+    public List<Map<String, String>> getCategoryIdsWithSmsCount(Context context) {
+      recordCall();
+      return Collections.emptyList();
+    }
+
+    @Override
+    public int markRead(Context context, List<Long> ids) {
+      recordCall();
+      markedReadIds.addAll(ids);
+      return ids.size();
+    }
+
+    @Override
+    public int changeCategory(Context context, List<Long> ids, long newCategoryId) {
+      recordCall();
+      changedIds.addAll(ids);
+      changedCategoryId = newCategoryId;
+      return ids.size();
+    }
+
+    @Override
+    public int deleteSmsByIds(Context context, List<Long> ids) {
+      recordCall();
+      deletedBatches.add(new ArrayList<>(ids));
+      return ids.size();
+    }
   }
 }

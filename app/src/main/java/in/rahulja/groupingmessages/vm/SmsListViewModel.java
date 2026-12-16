@@ -10,7 +10,8 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.repository.SmsRepository;
+import in.rahulja.groupingmessages.data.repository.SmsRepositoryImpl;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,18 +46,31 @@ public class SmsListViewModel extends AndroidViewModel {
   private final MutableLiveData<List<Map<String, String>>> pendingUndo = new MutableLiveData<>();
   private final MutableLiveData<Integer> lastRestoreCount = new MutableLiveData<>();
   private final SavedStateHandle savedStateHandle;
+  private final SmsRepository repository;
   private final Handler purgeHandler = new Handler(Looper.getMainLooper());
   private final Object undoLock = new Object();
   private final Runnable purgeWakeup = this::commitPendingUndoIfExpired;
 
   public SmsListViewModel(@NonNull Application application) {
-    this(application, new SavedStateHandle());
+    this(application, new SavedStateHandle(), new SmsRepositoryImpl());
+  }
+
+  public SmsListViewModel(@NonNull Application application, @NonNull SmsRepository repository) {
+    this(application, new SavedStateHandle(), repository);
   }
 
   public SmsListViewModel(
       @NonNull Application application, @NonNull SavedStateHandle savedStateHandle) {
+    this(application, savedStateHandle, new SmsRepositoryImpl());
+  }
+
+  public SmsListViewModel(
+      @NonNull Application application,
+      @NonNull SavedStateHandle savedStateHandle,
+      @NonNull SmsRepository repository) {
     super(application);
     this.savedStateHandle = savedStateHandle;
+    this.repository = repository;
     // Single purge actor on init: an expired (or reboot-invalidated) snapshot
     // is discarded here; a still-live one is re-posted so the recreated UI
     // re-offers undo (rebind reapplying the persisted deadline, not a Handler).
@@ -216,8 +230,8 @@ public class SmsListViewModel extends AndroidViewModel {
     runOnDisk(() -> {
       commitPriorUndoOnDisk();
       try {
-        List<Map<String, String>> snapshot = SmsDao.getByIds(application, ids);
-        SmsDao.deleteSmsByIds(application, ids);
+        List<Map<String, String>> snapshot = repository.getByIds(application, ids);
+        repository.deleteSmsByIds(application, ids);
         refreshList(application, categoryId);
         if (callback != null) {
           AppExecutors.main(() -> callback.onDeleted(snapshot));
@@ -232,7 +246,7 @@ public class SmsListViewModel extends AndroidViewModel {
   public void restoreSms(List<Map<String, String>> snapshot, long categoryId) {
     Application application = getApplication();
     runOnDisk(() -> {
-      int restored = SmsDao.restoreSms(application, snapshot);
+      int restored = repository.restoreSms(application, snapshot);
       refreshList(application, categoryId);
       AppExecutors.main(() -> lastRestoreCount.setValue(restored));
     });
@@ -254,12 +268,12 @@ public class SmsListViewModel extends AndroidViewModel {
     List<Long> ids = Collections.singletonList(sms.getId());
     runOnDisk(() -> {
       try {
-        List<Map<String, String>> snapshot = SmsDao.getByIds(application, ids);
+        List<Map<String, String>> snapshot = repository.getByIds(application, ids);
         if (snapshot.isEmpty()) {
           // Row already gone (e.g. double swipe): keep any live undo intact.
           return;
         }
-        SmsDao.deleteSmsByIds(application, ids);
+        repository.deleteSmsByIds(application, ids);
         commitPriorUndoOnDisk();
         // Deadline captured here, inside the disk task: queue delay behind
         // other disk work must not consume the user's undo window.
@@ -287,7 +301,7 @@ public class SmsListViewModel extends AndroidViewModel {
       if (live == null) {
         return;
       }
-      int restored = SmsDao.restoreSms(application, live.snapshot);
+      int restored = repository.restoreSms(application, live.snapshot);
       clearUndoLocked();
       refreshList(application, live.categoryId);
       AppExecutors.main(() -> {
@@ -465,11 +479,12 @@ public class SmsListViewModel extends AndroidViewModel {
     while (true) {
       List<Sms> page =
           categoryId == ALL_CATEGORIES
-              ? SmsDao.getAllVisiblePage(application, afterDate, afterId, SmsDao.PAGE_SIZE)
-              : SmsDao.getVisibleByCategoryPage(
-                  application, categoryId, afterDate, afterId, SmsDao.PAGE_SIZE);
+              ? repository.getAllVisiblePage(
+                  application, afterDate, afterId, SmsRepository.PAGE_SIZE)
+              : repository.getVisibleByCategoryPage(
+                  application, categoryId, afterDate, afterId, SmsRepository.PAGE_SIZE);
       loadedSms.addAll(page);
-      if (page.size() < SmsDao.PAGE_SIZE) {
+      if (page.size() < SmsRepository.PAGE_SIZE) {
         break;
       }
       Sms last = page.get(page.size() - 1);
@@ -481,11 +496,11 @@ public class SmsListViewModel extends AndroidViewModel {
 
   public void markRead(List<Long> ids) {
     Application application = getApplication();
-    runOnDisk(() -> SmsDao.markRead(application, ids));
+    runOnDisk(() -> repository.markRead(application, ids));
   }
 
   public void moveToCategory(List<Long> ids, long targetId) {
     Application application = getApplication();
-    runOnDisk(() -> SmsDao.changeCategory(application, ids, targetId));
+    runOnDisk(() -> repository.changeCategory(application, ids, targetId));
   }
 }

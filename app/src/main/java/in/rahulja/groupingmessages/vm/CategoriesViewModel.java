@@ -10,8 +10,10 @@ import in.rahulja.groupingmessages.DatabaseContract;
 import in.rahulja.groupingmessages.ExternalContentBridge;
 import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.TrainSms;
-import in.rahulja.groupingmessages.db.CategoryDao;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.repository.CategoryRepository;
+import in.rahulja.groupingmessages.data.repository.CategoryRepositoryImpl;
+import in.rahulja.groupingmessages.data.repository.SmsRepository;
+import in.rahulja.groupingmessages.data.repository.SmsRepositoryImpl;
 import in.rahulja.groupingmessages.model.Category;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,6 +26,8 @@ public class CategoriesViewModel extends AndroidViewModel {
   private static final String SMS_COUNT = "sms_count";
   private static final String TAG = "GM/CategoriesVM";
 
+  private final CategoryRepository categoryRepository;
+  private final SmsRepository smsRepository;
   private final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
   private final MutableLiveData<Map<Long, String>> unreadCountsByCategoryId =
       new MutableLiveData<>();
@@ -33,7 +37,16 @@ public class CategoriesViewModel extends AndroidViewModel {
   private final MutableLiveData<String> error = new MutableLiveData<>();
 
   public CategoriesViewModel(@NonNull Application application) {
+    this(application, new CategoryRepositoryImpl(), new SmsRepositoryImpl());
+  }
+
+  public CategoriesViewModel(
+      @NonNull Application application,
+      @NonNull CategoryRepository categoryRepository,
+      @NonNull SmsRepository smsRepository) {
     super(application);
+    this.categoryRepository = categoryRepository;
+    this.smsRepository = smsRepository;
   }
 
   public LiveData<List<Category>> getCategories() {
@@ -97,8 +110,8 @@ public class CategoriesViewModel extends AndroidViewModel {
           // so memory stays bounded by one batch. The watermark freeze state is
           // carried across batches and persisted once, preserving the
           // whole-list contiguous-prefix watermark semantics.
-          final List<Map<String, String>> selfTrained = SmsDao.getSelfTrained(application);
-          final long[] watermarkMs = {SmsDao.getInboxWatermark(application)};
+          final List<Map<String, String>> selfTrained = smsRepository.getSelfTrained(application);
+          final long[] watermarkMs = {smsRepository.getInboxWatermark(application)};
           final boolean[] watermarkFrozen = {false};
           final long[] numRowsAdded = {0L};
           ExternalContentBridge.fetchLatestSmsInBatches(
@@ -107,14 +120,14 @@ public class CategoriesViewModel extends AndroidViewModel {
                 List<Map<String, String>> trainedBatch =
                     TrainSms.getTrainedListOfSms(application, batch, selfTrained);
                 addSenderTypeToListOfSms(trainedBatch);
-                SmsDao.InboxStoreResult result =
-                    SmsDao.storeTrainedInboxSmsBatch(
+                SmsRepository.InboxStoreResult result =
+                    smsRepository.storeTrainedInboxSmsBatch(
                         application, trainedBatch, watermarkMs[0], watermarkFrozen[0]);
                 watermarkMs[0] = result.watermarkMs;
                 watermarkFrozen[0] = result.watermarkFrozen;
                 numRowsAdded[0] += result.storedCount;
               });
-          SmsDao.persistInboxWatermark(application, watermarkMs[0]);
+          smsRepository.persistInboxWatermark(application, watermarkMs[0]);
           long numRowsAddedToSms = numRowsAdded[0];
 
           AppExecutors.main(() -> {
@@ -185,7 +198,7 @@ public class CategoriesViewModel extends AndroidViewModel {
       newCategory.put(DatabaseContract.Category.KEY_VISIBILITY, String.valueOf(1));
       newCategory.put(DatabaseContract.Category.KEY_COLOR, String.valueOf(color));
 
-      Boolean categoryAdded = CategoryDao.addCategory(application, newCategory);
+      Boolean categoryAdded = categoryRepository.addCategory(application, newCategory);
 
       AppExecutors.main(() -> {
         if (Boolean.TRUE.equals(categoryAdded)) {
@@ -211,16 +224,17 @@ public class CategoriesViewModel extends AndroidViewModel {
       // CategoryDao fetches its DB handle inside this disk task and runs
       // reassign+hide as one transaction; the list snapshot below is taken
       // in the same task, never from a handle captured before queueing.
-      CategoryDao.deleteCategory(application, categoryId);
+      categoryRepository.deleteCategory(application, categoryId);
       loadCategoriesAndPostOnMain(application);
     });
   }
 
-  private static List<Category> loadVisibleCategories(Application application) {
+  private List<Category> loadVisibleCategories(Application application) {
 
     List<Category> loadedCategories = new ArrayList<>();
 
-    for (Map<String, String> categoryMap : CategoryDao.getAllVisibleCategories(application)) {
+    for (Map<String, String> categoryMap :
+        categoryRepository.getAllVisibleCategories(application)) {
       loadedCategories.add(
           new Category(
               Long.parseLong(categoryMap.get(DatabaseContract.Category._ID)),
@@ -239,11 +253,11 @@ public class CategoriesViewModel extends AndroidViewModel {
     return counts;
   }
 
-  private static void joinSmsCountsInto(
+  private void joinSmsCountsInto(
       Application application, Map<Long, String> unreadCounts, Map<Long, String> readCounts) {
 
     List<Map<String, String>> categoryIdsWithSmsCount =
-        SmsDao.getCategoryIdsWithSmsCount(application);
+        smsRepository.getCategoryIdsWithSmsCount(application);
 
     for (Map<String, String> countRow : categoryIdsWithSmsCount) {
       long categoryId = Long.parseLong(countRow.get(DatabaseContract.Sms.KEY_CATEGORY_ID));

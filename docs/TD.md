@@ -163,7 +163,7 @@ manual/CI (see test matrix below).
 | Area | Test files |
 |---|---|
 | Ingest, sync, bridge | ExternalContentBridgeTest.java, CategoriesViewModelTest.java, MainActivityPermissionTest.java |
-| Schema, migration, DAO | SchemaTest.java, MigrationTest.java, DaoTest.java, ModelLayerTest.java, SmsDaoPerformanceTest.java |
+| Schema, migration, DAO | SchemaTest.java, MigrationTest.java, DaoTest.java, ModelLayerTest.java, RepositoryImportTest.java, SmsDaoPerformanceTest.java |
 | Backup and restore | BackupCryptoTest.java, BackupRestoreTest.java, DatabaseBackupImportTest.java, ExportChoiceStateTest.java, ImportPlaintextConfirmationTest.java, BackupValidatorColumnsTest.java, SettingsBackupFlowTest.java |
 | Classification and training | SmsCategorizerTest.java, CategorizationParityTest.java, EngineCoreTest.java, TrainSmsThresholdTest.java, TrainSmsChunkedTest.java, PerformanceBenchmarkTest.java, SuggestionGoldenTest.java |
 | Lists, swipe, undo | SmsListViewModelTest.java, SmsActivityPendingUndoTest.java, SmsActivityVisibleDeleteTest.java, SmsListArrayAdapterTest.java, DiffCallbackTest.java, SmsListItemHolderTest.java, SmsActivitySuggestionGenerationTest.java |
@@ -214,8 +214,8 @@ Baseline facts absorbed from the Phase-0 stub and later task records;
 counts below are re-derived by formula on the final tree, not copied.
 
 - Java sources: 34 files by formula `find app/src/main/java -name '*.java' | wc -l` (app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:MainActivity).
-- Static unit tests by formula `grep -rn '@Test' app/src/test | wc -l` = 289 occurrences (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Executed counts are generated snapshots recorded in task reports, not pinned in checked docs.
-- Unit test files by formula `find app/src/test -name '*.java' | wc -l` = 34 files (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Instrumented test files by formula `find app/src/androidTest -name '*.java' | wc -l` = 3 files (app/src/androidTest/java/in/rahulja/groupingmessages/PlatformInsetsInstrumentedTest.java:PlatformInsetsInstrumentedTest). Files are enumerated in the TD8 matrix.
+- Static unit tests by formula `grep -rn '@Test' app/src/test | wc -l` = 295 occurrences (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Executed counts are generated snapshots recorded in task reports, not pinned in checked docs.
+- Unit test files by formula `find app/src/test -name '*.java' | wc -l` = 35 files (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Instrumented test files by formula `find app/src/androidTest -name '*.java' | wc -l` = 3 files (app/src/androidTest/java/in/rahulja/groupingmessages/PlatformInsetsInstrumentedTest.java:PlatformInsetsInstrumentedTest). Files are enumerated in the TD8 matrix.
 - Lint severities come from the generated lint report parsed at verification time; no lint count is pinned in checked docs (generated snapshot, recorded in task reports).
 - Workflows: 7 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name).
 - Manifest activities: 4 by formula count of `<activity` in `app/src/main/AndroidManifest.xml` (app/src/main/AndroidManifest.xml:MainActivity).

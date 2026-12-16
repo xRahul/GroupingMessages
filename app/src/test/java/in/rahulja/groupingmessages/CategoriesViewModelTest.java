@@ -14,12 +14,15 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Looper;
+import in.rahulja.groupingmessages.data.repository.CategoryRepository;
+import in.rahulja.groupingmessages.data.repository.SmsRepository;
 import in.rahulja.groupingmessages.db.AppDatabase;
 import in.rahulja.groupingmessages.db.CategoryDao;
 import in.rahulja.groupingmessages.db.ConfigDao;
 import in.rahulja.groupingmessages.db.DatabaseBackup;
 import in.rahulja.groupingmessages.db.SmsDao;
 import in.rahulja.groupingmessages.model.Category;
+import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.CategoriesViewModel;
 import java.io.ByteArrayInputStream;
@@ -384,5 +387,247 @@ public class CategoriesViewModelTest {
     assertEquals(1, emitted.size());
     assertEquals("Unknown", emitted.get(0).getName());
     assertNotNull(CategoryDao.getById(ctx, 1L));
+  }
+
+  @Test
+  public void fakeRepositoriesDriveRefreshAddAndDeleteOnDiskThread() throws InterruptedException {
+    FakeCategoryRepository fakeCategories = new FakeCategoryRepository();
+    Map<String, String> fakeCategory = new HashMap<>();
+    fakeCategory.put(DatabaseContract.Category._ID, "9");
+    fakeCategory.put(DatabaseContract.Category.KEY_NAME, "Fake");
+    fakeCategory.put(DatabaseContract.Category.KEY_COLOR, String.valueOf(Color.BLUE));
+    fakeCategories.visibleCategories = Collections.singletonList(fakeCategory);
+
+    FakeSmsRepository fakeSms = new FakeSmsRepository();
+    Map<String, String> unread = new HashMap<>();
+    unread.put(DatabaseContract.Sms.KEY_CATEGORY_ID, "9");
+    unread.put(DatabaseContract.Sms.KEY_READ, "0");
+    unread.put("sms_count", "4");
+    Map<String, String> read = new HashMap<>();
+    read.put(DatabaseContract.Sms.KEY_CATEGORY_ID, "9");
+    read.put(DatabaseContract.Sms.KEY_READ, "1");
+    read.put("sms_count", "2");
+    fakeSms.categoryCounts = java.util.Arrays.asList(unread, read);
+
+    CategoriesViewModel vm =
+        new CategoriesViewModel(RuntimeEnvironment.getApplication(), fakeCategories, fakeSms);
+    assertTrue("construction must not touch disk repos", fakeCategories.callThreads.isEmpty());
+
+    vm.refresh();
+    runPendingWorkToCompletion();
+    List<Category> emitted = vm.getCategories().getValue();
+    assertNotNull(emitted);
+    assertEquals(1, emitted.size());
+    assertEquals(9L, emitted.get(0).getId());
+    assertEquals("Fake", emitted.get(0).getName());
+    assertEquals(Color.BLUE, emitted.get(0).getColor());
+    assertEquals("4", vm.getUnreadCounts().getValue().get(9L));
+    assertEquals("2", vm.getReadCounts().getValue().get(9L));
+
+    vm.addCategory("Added", Color.RED);
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+    assertNotNull(fakeCategories.lastAdded);
+    assertEquals("Added", fakeCategories.lastAdded.get(DatabaseContract.Category.KEY_NAME));
+    assertEquals(
+        String.valueOf(1), fakeCategories.lastAdded.get(DatabaseContract.Category.KEY_VISIBILITY));
+    assertEquals(
+        String.valueOf(Color.RED),
+        fakeCategories.lastAdded.get(DatabaseContract.Category.KEY_COLOR));
+    assertEquals("Added", vm.getAddedCategoryName().getValue());
+
+    vm.deleteCategory(9L);
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+    assertEquals(9L, fakeCategories.deletedCategoryId);
+
+    assertAllOnDiskThread(fakeCategories.callThreads);
+    assertAllOnDiskThread(fakeSms.callThreads);
+  }
+
+  @Test
+  public void fakeInboxStoreResultMapsStoredCountWatermarkAndFrozenAcrossBatches()
+      throws InterruptedException {
+    ExternalContentBridgeTest.MockSmsProvider provider =
+        new ExternalContentBridgeTest.MockSmsProvider();
+    ShadowContentResolver.registerProviderInternal("sms", provider);
+    long date = 1700000000000L;
+    for (long id = 1; id <= 501; id++) {
+      provider.addRow(id, date, "sync-" + id);
+    }
+
+    FakeCategoryRepository fakeCategories = new FakeCategoryRepository();
+    FakeSmsRepository fakeSms = new FakeSmsRepository();
+    fakeSms.storeResults.add(new SmsRepository.InboxStoreResult(2L, 111L, true));
+    fakeSms.storeResults.add(new SmsRepository.InboxStoreResult(3L, 222L, false));
+
+    CategoriesViewModel vm =
+        new CategoriesViewModel(RuntimeEnvironment.getApplication(), fakeCategories, fakeSms);
+    vm.syncLatestSms();
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+
+    assertEquals(Long.valueOf(5L), vm.getNewlyAddedSmsCount().getValue());
+    assertEquals(2, fakeSms.storeWatermarks.size());
+    assertEquals(Long.valueOf(0L), fakeSms.storeWatermarks.get(0));
+    assertFalse(fakeSms.storeFrozenFlags.get(0));
+    assertEquals(Long.valueOf(111L), fakeSms.storeWatermarks.get(1));
+    assertTrue(fakeSms.storeFrozenFlags.get(1));
+    assertEquals(Long.valueOf(222L), fakeSms.persistedWatermark);
+    assertAllOnDiskThread(fakeCategories.callThreads);
+    assertAllOnDiskThread(fakeSms.callThreads);
+
+    SmsRepository.InboxStoreResult mapped = new SmsRepository.InboxStoreResult(7L, 333L, true);
+    assertEquals(7L, mapped.storedCount);
+    assertEquals(333L, mapped.watermarkMs);
+    assertTrue(mapped.watermarkFrozen);
+  }
+
+  private static void assertAllOnDiskThread(List<Thread> threads) {
+    assertFalse(threads.isEmpty());
+    Thread mainThread = Looper.getMainLooper().getThread();
+    for (Thread thread : threads) {
+      assertFalse("repository call must run on disk thread", thread == mainThread);
+      assertTrue("disk executor thread is daemon", thread.isDaemon());
+    }
+  }
+
+  private static final class FakeCategoryRepository implements CategoryRepository {
+    final List<Thread> callThreads = new ArrayList<>();
+    List<Map<String, String>> visibleCategories = Collections.emptyList();
+    Map<String, String> lastAdded;
+    long deletedCategoryId = -1L;
+
+    private void recordCall() {
+      callThreads.add(Thread.currentThread());
+    }
+
+    @Override
+    public List<Map<String, String>> getAllVisibleCategories(Context context) {
+      recordCall();
+      return visibleCategories;
+    }
+
+    @Override
+    public Boolean addCategory(Context context, Map<String, String> category) {
+      recordCall();
+      lastAdded = new HashMap<>(category);
+      return Boolean.TRUE;
+    }
+
+    @Override
+    public void deleteCategory(Context context, long categoryId) {
+      recordCall();
+      deletedCategoryId = categoryId;
+    }
+
+    @Override
+    public Map<Long, String> getVisibleCategoryNameMap(Context context) {
+      recordCall();
+      Map<Long, String> map = new HashMap<>();
+      for (Map<String, String> category : visibleCategories) {
+        map.put(
+            Long.parseLong(category.get(DatabaseContract.Category._ID)),
+            category.get(DatabaseContract.Category.KEY_NAME));
+      }
+      return map;
+    }
+  }
+
+  private static final class FakeSmsRepository implements SmsRepository {
+    final List<Thread> callThreads = new ArrayList<>();
+    List<Map<String, String>> categoryCounts = Collections.emptyList();
+    final List<SmsRepository.InboxStoreResult> storeResults = new ArrayList<>();
+    final List<Long> storeWatermarks = new ArrayList<>();
+    final List<Boolean> storeFrozenFlags = new ArrayList<>();
+    Long persistedWatermark;
+    private int storeCalls;
+
+    private void recordCall() {
+      callThreads.add(Thread.currentThread());
+    }
+
+    @Override
+    public List<Map<String, String>> getSelfTrained(Context context) {
+      recordCall();
+      return Collections.emptyList();
+    }
+
+    @Override
+    public List<Map<String, String>> getByIds(Context context, List<Long> ids) {
+      recordCall();
+      return Collections.emptyList();
+    }
+
+    @Override
+    public int restoreSms(Context context, List<Map<String, String>> rows) {
+      recordCall();
+      return 0;
+    }
+
+    @Override
+    public List<Sms> getVisibleByCategoryPage(
+        Context context, long categoryId, long afterDate, long afterId, int limit) {
+      recordCall();
+      return Collections.emptyList();
+    }
+
+    @Override
+    public List<Sms> getAllVisiblePage(Context context, long afterDate, long afterId, int limit) {
+      recordCall();
+      return Collections.emptyList();
+    }
+
+    @Override
+    public long getInboxWatermark(Context context) {
+      recordCall();
+      return 0L;
+    }
+
+    @Override
+    public void persistInboxWatermark(Context context, long watermarkMs) {
+      recordCall();
+      persistedWatermark = watermarkMs;
+    }
+
+    @Override
+    public InboxStoreResult storeTrainedInboxSmsBatch(
+        Context context,
+        List<Map<String, String>> trainedInboxSms,
+        long watermarkMs,
+        boolean watermarkFrozen) {
+      recordCall();
+      storeWatermarks.add(watermarkMs);
+      storeFrozenFlags.add(watermarkFrozen);
+      int index = storeCalls++;
+      if (index < storeResults.size()) {
+        return storeResults.get(index);
+      }
+      return new InboxStoreResult(0L, watermarkMs, watermarkFrozen);
+    }
+
+    @Override
+    public List<Map<String, String>> getCategoryIdsWithSmsCount(Context context) {
+      recordCall();
+      return categoryCounts;
+    }
+
+    @Override
+    public int markRead(Context context, List<Long> ids) {
+      recordCall();
+      return 0;
+    }
+
+    @Override
+    public int changeCategory(Context context, List<Long> ids, long newCategoryId) {
+      recordCall();
+      return 0;
+    }
+
+    @Override
+    public int deleteSmsByIds(Context context, List<Long> ids) {
+      recordCall();
+      return 0;
+    }
   }
 }
