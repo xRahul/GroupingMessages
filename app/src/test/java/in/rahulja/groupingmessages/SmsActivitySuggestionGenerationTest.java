@@ -16,6 +16,7 @@ import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.ui.SmsReviewCoordinator;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.SmsListViewModel;
 import java.lang.reflect.Field;
@@ -140,16 +141,26 @@ public class SmsActivitySuggestionGenerationTest {
     return (List<Sms>) field.get(target);
   }
 
+  private static SmsReviewCoordinator coordinatorOf(SmsActivity target) throws Exception {
+    Field field = SmsActivity.class.getDeclaredField("reviewCoordinator");
+    field.setAccessible(true);
+    return (SmsReviewCoordinator) field.get(target);
+  }
+
   @Test
   public void staleGenerationChunksAreDroppedAndOnlyLatestSuggestionsApply() throws Exception {
     assertTrue(activity.isReviewMode());
     Method onSmsLoaded = SmsActivity.class.getDeclaredMethod("onSmsLoaded", List.class);
     onSmsLoaded.setAccessible(true);
-    Field loadGeneration = SmsActivity.class.getDeclaredField("loadGeneration");
+    SmsReviewCoordinator coordinator = coordinatorOf(activity);
+    Field loadGeneration = SmsReviewCoordinator.class.getDeclaredField("loadGeneration");
     loadGeneration.setAccessible(true);
+    Field coordinatorSuggestionsField = SmsReviewCoordinator.class.getDeclaredField("suggestions");
+    coordinatorSuggestionsField.setAccessible(true);
     // Resume already delivered the seed load; reset state so the two explicit
     // loads below are generations 1 and 2 and nothing is pre-applied.
-    loadGeneration.setInt(activity, 0);
+    loadGeneration.setInt(coordinator, 0);
+    coordinatorSuggestionsField.set(coordinator, new LinkedHashMap<Long, Suggestion>());
     Field suggestionsField = SmsActivity.class.getDeclaredField("suggestions");
     suggestionsField.setAccessible(true);
     suggestionsField.set(activity, new LinkedHashMap<Long, Suggestion>());
@@ -176,9 +187,9 @@ public class SmsActivitySuggestionGenerationTest {
       List<Sms> currentGeneration = reviewList(2000L, 3, "current");
 
       onSmsLoaded.invoke(activity, staleGeneration);
-      assertEquals(1, loadGeneration.getInt(activity));
+      assertEquals(1, loadGeneration.getInt(coordinator));
       onSmsLoaded.invoke(activity, currentGeneration);
-      assertEquals(2, loadGeneration.getInt(activity));
+      assertEquals(2, loadGeneration.getInt(coordinator));
 
       shadowOf(Looper.getMainLooper()).idle();
       assertTrue(
