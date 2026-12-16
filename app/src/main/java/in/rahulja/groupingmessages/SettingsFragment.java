@@ -17,6 +17,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 import androidx.preference.SwitchPreferenceCompat;
+import in.rahulja.groupingmessages.data.backup.BackupRepository;
 import in.rahulja.groupingmessages.db.BackupCrypto;
 import in.rahulja.groupingmessages.db.CategoryDao;
 import in.rahulja.groupingmessages.db.DatabaseBackup;
@@ -35,6 +36,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   public static final String PREF_DELETE_CAT = "key_reset_model_delete_cat";
   public static final String PREF_EXPORT_DB = "key_export_db";
   public static final String PREF_IMPORT_DB = "key_import_db";
+  private final BackupRepository backupRepository = new BackupRepository();
   private String versionSummary;
   private Preference versionPref;
   private String latestVersionUrl;
@@ -305,7 +307,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (in == null) {
           throw new java.io.IOException("Could not open the selected file");
         }
-        DatabaseBackup.importFrom(appContext, in, passphrase);
+        backupRepository.importFrom(appContext, in, passphrase);
       } catch (Exception e) {
         Log.e("GM/importDb", Log.getStackTraceString(e));
         boolean installedButCouldNotOpen =
@@ -416,9 +418,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
           throw new java.io.IOException("Could not open the selected file");
         }
         if (passphrase != null && passphrase.length > 0) {
-          DatabaseBackup.exportEncryptedTo(appContext, out, passphrase);
+          backupRepository.exportEncryptedTo(appContext, out, passphrase);
         } else {
-          DatabaseBackup.exportTo(appContext, out);
+          backupRepository.exportTo(appContext, out);
         }
       } catch (Exception e) {
         Log.e("GM/exportDb", Log.getStackTraceString(e));
