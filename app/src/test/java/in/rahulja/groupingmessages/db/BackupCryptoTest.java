@@ -41,6 +41,35 @@ public class BackupCryptoTest {
   }
 
   @Test
+  public void encryptTwiceUsesFreshSaltAndIv() throws Exception {
+    byte[] plain = payload();
+    ByteArrayOutputStream first = new ByteArrayOutputStream();
+    ByteArrayOutputStream second = new ByteArrayOutputStream();
+    BackupCrypto.encrypt(new ByteArrayInputStream(plain), first, PASSPHRASE);
+    BackupCrypto.encrypt(new ByteArrayInputStream(plain), second, PASSPHRASE);
+    byte[] firstBytes = first.toByteArray();
+    byte[] secondBytes = second.toByteArray();
+
+    // Header: magic@0..4, iterations@5..8, total length@9..16,
+    // salt@17..32, IV@33..44.
+    assertFalse("two encrypt calls must use fresh salt bytes",
+        Arrays.equals(
+            Arrays.copyOfRange(firstBytes, 17, 33),
+            Arrays.copyOfRange(secondBytes, 17, 33)));
+    assertFalse("two encrypt calls must use fresh IV bytes",
+        Arrays.equals(
+            Arrays.copyOfRange(firstBytes, 33, 45),
+            Arrays.copyOfRange(secondBytes, 33, 45)));
+
+    ByteArrayOutputStream firstDecrypted = new ByteArrayOutputStream();
+    BackupCrypto.decrypt(new ByteArrayInputStream(firstBytes), firstDecrypted, PASSPHRASE);
+    assertArrayEquals(plain, firstDecrypted.toByteArray());
+    ByteArrayOutputStream secondDecrypted = new ByteArrayOutputStream();
+    BackupCrypto.decrypt(new ByteArrayInputStream(secondBytes), secondDecrypted, PASSPHRASE);
+    assertArrayEquals(plain, secondDecrypted.toByteArray());
+  }
+
+  @Test
   public void encryptSweepsStalePlainSpoolsAtExportStart() throws Exception {
     java.io.File stale = java.io.File.createTempFile("gmbk-plain-stale", ".tmp");
     assertTrue(stale.exists());
