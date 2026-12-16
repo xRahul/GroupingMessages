@@ -9,6 +9,7 @@ import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.classify.SmsCategorizer;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -286,17 +287,6 @@ public class SmsTrainer {
       migrateLegacyThreshold(prefs);
     }
     return prefs.getInt(thresholdKeyForMode(mode), SmsCategorizer.defaultThresholdPercent(mode));
-  }
-
-  /** Best category suggestion for an unclassified message. */
-  public static final class Suggestion {
-    public final long categoryId;
-    public final double score;
-
-    public Suggestion(long categoryId, double score) {
-      this.categoryId = categoryId;
-      this.score = score;
-    }
   }
 
   /** Receives bounded scoring chunks; return false to stop scoring further chunks. */

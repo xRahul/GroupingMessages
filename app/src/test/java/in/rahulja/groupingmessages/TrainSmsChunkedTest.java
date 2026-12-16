@@ -8,6 +8,7 @@ import in.rahulja.groupingmessages.data.db.AppDatabase;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.lang.reflect.Field;
@@ -91,7 +92,7 @@ public class TrainSmsChunkedTest {
     List<Integer> chunkSizes = new ArrayList<>();
     List<Boolean> lastFlags = new ArrayList<>();
     List<Integer> cumulativeAtCallback = new ArrayList<>();
-    Map<Long, SmsTrainer.Suggestion> union = new LinkedHashMap<>();
+    Map<Long, Suggestion> union = new LinkedHashMap<>();
 
     SmsTrainer.suggestCategoriesChunked(
         ctx,
@@ -111,7 +112,7 @@ public class TrainSmsChunkedTest {
     // remainder is delivered by later callbacks, never pre-accumulated.
     assertEquals(Integer.valueOf(2), cumulativeAtCallback.get(0));
     assertEquals(5, union.size());
-    for (SmsTrainer.Suggestion suggestion : union.values()) {
+    for (Suggestion suggestion : union.values()) {
       assertEquals(CATEGORY_ID, suggestion.categoryId);
       assertTrue(suggestion.score > 0.0);
     }
@@ -119,8 +120,8 @@ public class TrainSmsChunkedTest {
 
   @Test
   public void chunkedSuggestUnionMatchesUnchunkedSuggest() {
-    Map<Long, SmsTrainer.Suggestion> unchunked = SmsTrainer.suggestCategories(ctx, reviewQueue(5));
-    Map<Long, SmsTrainer.Suggestion> union = new LinkedHashMap<>();
+    Map<Long, Suggestion> unchunked = SmsTrainer.suggestCategories(ctx, reviewQueue(5));
+    Map<Long, Suggestion> union = new LinkedHashMap<>();
     SmsTrainer.suggestCategoriesChunked(
         ctx,
         reviewQueue(5),

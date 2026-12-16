@@ -32,6 +32,7 @@ import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.data.provider.ExternalContentBridge;
+import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.training.SmsTrainer;
 import in.rahulja.groupingmessages.ui.SmsListArrayAdapter;
@@ -71,7 +72,7 @@ public class SmsActivity extends AppCompatActivity {
   private List<Sms> currentSms = Collections.emptyList();
   private Map<String, String> contactNames = Collections.emptyMap();
   private Map<Long, String> categoryNames = Collections.emptyMap();
-  private Map<Long, SmsTrainer.Suggestion> suggestions = Collections.emptyMap();
+  private Map<Long, Suggestion> suggestions = Collections.emptyMap();
   private boolean reviewMode;
   private String currentQuery = "";
   private final Handler searchHandler = new Handler(Looper.getMainLooper());
@@ -219,7 +220,7 @@ public class SmsActivity extends AppCompatActivity {
       List<Sms> loadedSms,
       Map<String, String> names,
       Map<Long, String> categories,
-      Map<Long, SmsTrainer.Suggestion> loadedSuggestions) {
+      Map<Long, Suggestion> loadedSuggestions) {
     if (generation != loadGeneration || isFinishing() || isDestroyed()) {
       return;
     }
@@ -270,10 +271,8 @@ public class SmsActivity extends AppCompatActivity {
                   if (generation != loadGeneration || isFinishing() || isDestroyed()) {
                     return;
                   }
-                  Map<Long, SmsTrainer.Suggestion> merged =
-                      loadStarted[0]
-                          ? new HashMap<>(suggestions)
-                          : new HashMap<Long, SmsTrainer.Suggestion>();
+                  Map<Long, Suggestion> merged =
+                      loadStarted[0] ? new HashMap<>(suggestions) : new HashMap<Long, Suggestion>();
                   merged.putAll(chunk);
                   loadStarted[0] = true;
                   applyLoadedSms(
@@ -307,7 +306,7 @@ public class SmsActivity extends AppCompatActivity {
     final List<Sms> source = allLoadedSms;
     final Map<String, String> names = contactNames;
     final Map<Long, String> categories = categoryNames;
-    final Map<Long, SmsTrainer.Suggestion> currentSuggestions = suggestions;
+    final Map<Long, Suggestion> currentSuggestions = suggestions;
     final boolean currentReviewMode = reviewMode;
     final int generation = ++searchGeneration;
     Runnable work =
@@ -711,7 +710,7 @@ public class SmsActivity extends AppCompatActivity {
   }
 
   public void reviewSms(Sms sms) {
-    SmsTrainer.Suggestion suggestion = suggestions.get(sms.getId());
+    Suggestion suggestion = suggestions.get(sms.getId());
     if (suggestion != null && suggestion.categoryId != UNKNOWN_CATEGORY_ID) {
       showTitleProgressSpinner();
       asyncRetrainAllSms(sms.getId(), suggestion.categoryId);

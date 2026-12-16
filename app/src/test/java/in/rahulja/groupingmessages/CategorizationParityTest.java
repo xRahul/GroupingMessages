@@ -11,6 +11,7 @@ import in.rahulja.groupingmessages.data.db.AppDatabase;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.lang.reflect.Field;
@@ -141,7 +142,7 @@ public class CategorizationParityTest {
                 0L,
                 0.0f));
 
-    Map<Long, SmsTrainer.Suggestion> suggestions = SmsTrainer.suggestCategories(ctx, unknown);
+    Map<Long, Suggestion> suggestions = SmsTrainer.suggestCategories(ctx, unknown);
 
     assertEquals(CATEGORY_BANK_ID, suggestions.get(9001L).categoryId);
     assertEquals(CATEGORY_PROMO_ID, suggestions.get(9002L).categoryId);

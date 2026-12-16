@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.util.ArrayList;
@@ -136,7 +137,7 @@ public class ReviewChunkBenchmarkTest {
     List<Sms> queue = reviewQueue();
 
     // Full pass sanity: every queued row is scored by the final chunk.
-    Map<Long, SmsTrainer.Suggestion> union = new HashMap<>();
+    Map<Long, Suggestion> union = new HashMap<>();
     SmsTrainer.suggestCategoriesChunked(
         context,
         queue,

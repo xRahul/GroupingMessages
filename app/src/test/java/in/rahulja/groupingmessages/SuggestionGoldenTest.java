@@ -10,6 +10,7 @@ import in.rahulja.groupingmessages.data.db.AppDatabase;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.domain.Suggestion;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.lang.reflect.Field;
@@ -133,9 +134,9 @@ public class SuggestionGoldenTest {
     return list;
   }
 
-  private Map<Long, SmsTrainer.Suggestion> suggestAll(String mode) {
+  private Map<Long, Suggestion> suggestAll(String mode) {
     setAlgorithm(mode);
-    Map<Long, SmsTrainer.Suggestion> result = new LinkedHashMap<>();
+    Map<Long, Suggestion> result = new LinkedHashMap<>();
     SmsTrainer.suggestCategoriesChunked(
         ctx,
         probes(),
@@ -147,38 +148,38 @@ public class SuggestionGoldenTest {
     return result;
   }
 
-  private static Map<Long, SmsTrainer.Suggestion> golden(String mode) {
-    Map<Long, SmsTrainer.Suggestion> expected = new LinkedHashMap<>();
+  private static Map<Long, Suggestion> golden(String mode) {
+    Map<Long, Suggestion> expected = new LinkedHashMap<>();
     switch (mode) {
       case SmsCategorizer.MODE_BALANCED:
-        expected.put(9001L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.658130497447025));
-        expected.put(9002L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.7656604729084928));
-        expected.put(9003L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.5084075442512366));
-        expected.put(9004L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.48876857542582663));
-        expected.put(9005L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.07500000000000001));
-        expected.put(9006L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.0916030534351145));
+        expected.put(9001L, new Suggestion(CATEGORY_BANK_ID, 0.658130497447025));
+        expected.put(9002L, new Suggestion(CATEGORY_BANK_ID, 0.7656604729084928));
+        expected.put(9003L, new Suggestion(CATEGORY_PROMO_ID, 0.5084075442512366));
+        expected.put(9004L, new Suggestion(CATEGORY_PROMO_ID, 0.48876857542582663));
+        expected.put(9005L, new Suggestion(CATEGORY_PROMO_ID, 0.07500000000000001));
+        expected.put(9006L, new Suggestion(CATEGORY_BANK_ID, 0.0916030534351145));
         break;
       case SmsCategorizer.MODE_WORDS_ONLY:
-        expected.put(9001L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.5536742858684985));
-        expected.put(9002L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.6822632531668157));
-        expected.put(9003L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.41986499105486));
-        expected.put(9004L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.44424392200600726));
+        expected.put(9001L, new Suggestion(CATEGORY_BANK_ID, 0.5536742858684985));
+        expected.put(9002L, new Suggestion(CATEGORY_BANK_ID, 0.6822632531668157));
+        expected.put(9003L, new Suggestion(CATEGORY_PROMO_ID, 0.41986499105486));
+        expected.put(9004L, new Suggestion(CATEGORY_PROMO_ID, 0.44424392200600726));
         break;
       case SmsCategorizer.MODE_CHARACTERS_ONLY:
-        expected.put(9001L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.8148148148148148));
-        expected.put(9002L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.8907563025210085));
-        expected.put(9003L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.6412213740458015));
-        expected.put(9004L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.5555555555555556));
-        expected.put(9005L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.1875));
-        expected.put(9006L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.22900763358778625));
+        expected.put(9001L, new Suggestion(CATEGORY_BANK_ID, 0.8148148148148148));
+        expected.put(9002L, new Suggestion(CATEGORY_BANK_ID, 0.8907563025210085));
+        expected.put(9003L, new Suggestion(CATEGORY_PROMO_ID, 0.6412213740458015));
+        expected.put(9004L, new Suggestion(CATEGORY_PROMO_ID, 0.5555555555555556));
+        expected.put(9005L, new Suggestion(CATEGORY_PROMO_ID, 0.1875));
+        expected.put(9006L, new Suggestion(CATEGORY_BANK_ID, 0.22900763358778625));
         break;
       case SmsCategorizer.MODE_LEGACY_LEVENSHTEIN:
-        expected.put(9001L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.7142857313156128));
-        expected.put(9002L, new SmsTrainer.Suggestion(CATEGORY_BANK_ID, 0.4677419066429138));
-        expected.put(9003L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.6216216087341309));
-        expected.put(9004L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.6338028311729431));
-        expected.put(9005L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.35135138034820557));
-        expected.put(9006L, new SmsTrainer.Suggestion(CATEGORY_PROMO_ID, 0.3243243098258972));
+        expected.put(9001L, new Suggestion(CATEGORY_BANK_ID, 0.7142857313156128));
+        expected.put(9002L, new Suggestion(CATEGORY_BANK_ID, 0.4677419066429138));
+        expected.put(9003L, new Suggestion(CATEGORY_PROMO_ID, 0.6216216087341309));
+        expected.put(9004L, new Suggestion(CATEGORY_PROMO_ID, 0.6338028311729431));
+        expected.put(9005L, new Suggestion(CATEGORY_PROMO_ID, 0.35135138034820557));
+        expected.put(9006L, new Suggestion(CATEGORY_PROMO_ID, 0.3243243098258972));
         break;
       default:
         throw new IllegalArgumentException("unknown mode: " + mode);
@@ -186,11 +187,11 @@ public class SuggestionGoldenTest {
     return expected;
   }
 
-  private static void assertMatchesGolden(String mode, Map<Long, SmsTrainer.Suggestion> actual) {
-    Map<Long, SmsTrainer.Suggestion> expected = golden(mode);
+  private static void assertMatchesGolden(String mode, Map<Long, Suggestion> actual) {
+    Map<Long, Suggestion> expected = golden(mode);
     assertEquals(mode + " suggestion ids", expected.keySet(), actual.keySet());
-    for (Map.Entry<Long, SmsTrainer.Suggestion> entry : expected.entrySet()) {
-      SmsTrainer.Suggestion actualSuggestion = actual.get(entry.getKey());
+    for (Map.Entry<Long, Suggestion> entry : expected.entrySet()) {
+      Suggestion actualSuggestion = actual.get(entry.getKey());
       assertEquals(
           mode + " category for " + entry.getKey(),
           entry.getValue().categoryId,
@@ -231,7 +232,7 @@ public class SuggestionGoldenTest {
     Set<Long> secondChunkIds = new LinkedHashSet<>(Arrays.asList(9003L, 9004L));
     for (String mode : MODES) {
       setAlgorithm(mode);
-      List<Map<Long, SmsTrainer.Suggestion>> chunks = new ArrayList<>();
+      List<Map<Long, Suggestion>> chunks = new ArrayList<>();
       List<Boolean> lastFlags = new ArrayList<>();
       SmsTrainer.suggestCategoriesChunked(
           ctx,
@@ -252,8 +253,8 @@ public class SuggestionGoldenTest {
       expectedLastChunkIds.removeAll(secondChunkIds);
       assertEquals(mode + " last chunk ids", expectedLastChunkIds, chunks.get(2).keySet());
 
-      Map<Long, SmsTrainer.Suggestion> union = new LinkedHashMap<>();
-      for (Map<Long, SmsTrainer.Suggestion> chunk : chunks) {
+      Map<Long, Suggestion> union = new LinkedHashMap<>();
+      for (Map<Long, Suggestion> chunk : chunks) {
         union.putAll(chunk);
       }
       assertMatchesGolden(mode, union);
