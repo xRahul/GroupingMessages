@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages.db;
+package in.rahulja.groupingmessages.data.backup;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -9,8 +9,11 @@ import static org.junit.Assert.fail;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
-import in.rahulja.groupingmessages.DatabaseContract;
-import in.rahulja.groupingmessages.DatabaseHelper;
+import in.rahulja.groupingmessages.data.db.AppDatabase;
+import in.rahulja.groupingmessages.data.db.CategoryDao;
+import in.rahulja.groupingmessages.data.db.ConfigDao;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;

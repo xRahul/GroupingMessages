@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages.db;
+package in.rahulja.groupingmessages.data.backup;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;

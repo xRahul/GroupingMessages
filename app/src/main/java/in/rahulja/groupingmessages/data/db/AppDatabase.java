@@ -1,8 +1,8 @@
-package in.rahulja.groupingmessages.db;
+package in.rahulja.groupingmessages.data.db;
 
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
-import in.rahulja.groupingmessages.DatabaseHelper;
+import in.rahulja.groupingmessages.data.backup.DatabaseBackup;
 
 public final class AppDatabase {
 

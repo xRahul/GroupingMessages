@@ -2,7 +2,7 @@ package in.rahulja.groupingmessages.model;
 
 import android.content.ContentValues;
 import android.database.Cursor;
-import in.rahulja.groupingmessages.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
 
 public final class Category {
 

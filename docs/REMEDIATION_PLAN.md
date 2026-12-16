@@ -140,7 +140,7 @@ branch, then remove the test commit).
 `trainedSmsMap`, `smsMap`, `strBody`, `strAddress`. Add a CI grep gate for those terms
 on the same line as a `Log.` call.
 
-**Files:** `app/src/main/java/in/rahulja/groupingmessages/db/SmsDao.java`, CI workflow.
+**Files:** `app/src/main/java/in/rahulja/groupingmessages/data/db/SmsDao.java`, CI workflow.
 
 **Test:** unit test that triggers a failed insert and asserts no body/address appears in
 the captured log is awkward; the CI grep plus code review is the acceptance gate. Keep
@@ -257,7 +257,7 @@ the tag-driven release, not the old auto-patch flow.
 - Serialize the swap with the same executor/lock that owns all DB access; do not merely
   document "no readers".
 
-**Files:** `db/DatabaseBackup.java`, `SettingsFragment.java`,
+**Files:** `data/backup/DatabaseBackup.java`, `SettingsFragment.java`,
 `res/xml/file_paths.xml`, `res/values/strings.xml`, tests.
 
 **Tests (`BackupRestoreTest`):**

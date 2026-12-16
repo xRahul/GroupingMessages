@@ -14,7 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.cardview.widget.CardView;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 

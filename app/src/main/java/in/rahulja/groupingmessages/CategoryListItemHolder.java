@@ -16,7 +16,8 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.ColorUtils;
 import androidx.fragment.app.DialogFragment;
 import androidx.recyclerview.widget.RecyclerView;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 

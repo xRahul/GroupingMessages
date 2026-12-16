@@ -76,7 +76,7 @@ SQLCipher for the live database is rejected by default. Android file-based
 encryption, the app sandbox, and `android:allowBackup="false"` protect the
 database at rest on a locked device; SQLCipher would change the database
 file format, migration, backup/restore path, and F-Droid reproducibility.
-The shipped passphrase-protected backup container (`db/BackupCrypto.java`)
+The shipped passphrase-protected backup container (`data/backup/BackupCrypto.java`)
 covers exported files instead. Revisit this decision only if protecting
 data on rooted devices becomes a product requirement — a rooted device is
 currently an accepted risk (see Known limitations) — and then only as its

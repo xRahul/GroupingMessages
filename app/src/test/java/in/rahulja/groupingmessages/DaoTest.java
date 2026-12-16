@@ -8,10 +8,12 @@ import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.graphics.Color;
-import in.rahulja.groupingmessages.db.AppDatabase;
-import in.rahulja.groupingmessages.db.CategoryDao;
-import in.rahulja.groupingmessages.db.ConfigDao;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.db.AppDatabase;
+import in.rahulja.groupingmessages.data.db.CategoryDao;
+import in.rahulja.groupingmessages.data.db.ConfigDao;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.DatabaseHelper;
+import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.ArrayList;

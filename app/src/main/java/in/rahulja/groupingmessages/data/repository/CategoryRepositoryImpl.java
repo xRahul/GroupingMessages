@@ -1,7 +1,7 @@
 package in.rahulja.groupingmessages.data.repository;
 
 import android.content.Context;
-import in.rahulja.groupingmessages.db.CategoryDao;
+import in.rahulja.groupingmessages.data.db.CategoryDao;
 import java.util.List;
 import java.util.Map;
 

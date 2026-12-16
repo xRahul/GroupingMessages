@@ -5,6 +5,7 @@ import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
+import in.rahulja.groupingmessages.data.backup.DatabaseBackup;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;

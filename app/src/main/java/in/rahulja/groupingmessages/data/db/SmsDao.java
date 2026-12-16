@@ -1,11 +1,10 @@
-package in.rahulja.groupingmessages.db;
+package in.rahulja.groupingmessages.data.db;
 
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
-import in.rahulja.groupingmessages.DatabaseContract;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.ArrayList;
 import java.util.HashMap;

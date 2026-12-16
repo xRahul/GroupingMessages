@@ -43,7 +43,7 @@
 ### Task 2: Fix fresh-install crash (missing comma in Sms CREATE_TABLE)
 
 **Files:**
-- Modify: `app/src/main/java/in/rahulja/groupingmessages/DatabaseContract.java` (~lines 182-185)
+- Modify: `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseContract.java` (~lines 182-185)
 - Test: `app/src/test/java/in/rahulja/groupingmessages/SchemaTest.java` (new)
 
 **Interfaces:**
@@ -138,8 +138,8 @@ Keep any caller behavior identical otherwise (same pipeline order, same threshol
 ### Task 6: Thread-safe AppDatabase + v3 index migration
 
 **Files:**
-- Create: `app/src/main/java/in/rahulja/groupingmessages/db/AppDatabase.java`
-- Modify: `app/src/main/java/in/rahulja/groupingmessages/DatabaseHelper.java` (onUpgrade → v3)
+- Create: `app/src/main/java/in/rahulja/groupingmessages/data/db/AppDatabase.java`
+- Modify: `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java` (onUpgrade → v3)
 - Test: `app/src/test/java/in/rahulja/groupingmessages/MigrationTest.java` (new)
 
 **Interfaces:**
@@ -167,9 +167,9 @@ Bump `DATABASE_VERSION` to 3. Add these same indexes to `onCreate` path (they co
 ### Task 7: Typed DAOs, retire DatabaseBridge
 
 **Files:**
-- Create: `app/src/main/java/in/rahulja/groupingmessages/db/SmsDao.java`
-- Create: `app/src/main/java/in/rahulja/groupingmessages/db/CategoryDao.java`
-- Create: `app/src/main/java/in/rahulja/groupingmessages/db/ConfigDao.java`
+- Create: `app/src/main/java/in/rahulja/groupingmessages/data/db/SmsDao.java`
+- Create: `app/src/main/java/in/rahulja/groupingmessages/data/db/CategoryDao.java`
+- Create: `app/src/main/java/in/rahulja/groupingmessages/data/db/ConfigDao.java`
 - Delete: `app/src/main/java/in/rahulja/groupingmessages/DatabaseBridge.java`
 - Modify: all former `DatabaseBridge` call sites (MainActivity, SmsActivity, TrainSms, ExternalContentBridge, SwipeUtil, adapters, ChangeCategoryActivity, SettingsFragment reset/export/import helpers, AddCategoryFragment)
 - Test: `app/src/test/java/in/rahulja/groupingmessages/DaoTest.java` (new)

@@ -4,8 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
-import in.rahulja.groupingmessages.db.AppDatabase;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.db.AppDatabase;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.DatabaseHelper;
+import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
 import java.lang.reflect.Field;
 import java.util.ArrayList;

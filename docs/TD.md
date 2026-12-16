@@ -21,17 +21,17 @@ indexes, triggers, and the pinned Unknown seed are owned by
 - Backup candidates are validated raw, read-only, against their declared
   `user_version` before any install; versions outside the supported range
   are rejected by name (`DatabaseBackup.java:validateBackupFile` in
-  `db/DatabaseBackup.java:validateBackupFile`).
+  `data/backup/DatabaseBackup.java:validateBackupFile`).
 - Triggers are recreated then asserted inside the upgrade transaction
   (`DatabaseHelper.java:ensureTriggers` in
-  `app/src/main/java/in/rahulja/groupingmessages/DatabaseHelper.java:ensureTriggers`).
+  `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:ensureTriggers`).
 - Provider-id dedupe runs before the unique index, branched on column
   reality, merging trained rows
   (`DatabaseHelper.java:dedupeProviderIds` in
-  `app/src/main/java/in/rahulja/groupingmessages/DatabaseHelper.java:dedupeProviderIds`).
+  `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:dedupeProviderIds`).
 - Foreign keys are enabled in `onOpen`
   (`DatabaseHelper.java:onOpen` in
-  `app/src/main/java/in/rahulja/groupingmessages/DatabaseHelper.java:onOpen`).
+  `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:onOpen`).
 
 ## TD3 Ingest, sync, and threading
 
@@ -88,7 +88,7 @@ only the import/export sequence:
 4. Close, remove stale `-wal`/`-shm`, atomic rename of the sibling over
    the live file, success flag, reopen. Cleanup runs in `finally` and
    deletes both temps on `IOException` and `RuntimeException`
-   (db/DatabaseBackup.java:validateBackupFile).
+   (data/backup/DatabaseBackup.java:validateBackupFile).
 5. Plaintext files additionally require the modal confirmation before the
    import sequence starts
    (app/src/main/java/in/rahulja/groupingmessages/SettingsFragment.java:requiresPlaintextImportConfirmation).

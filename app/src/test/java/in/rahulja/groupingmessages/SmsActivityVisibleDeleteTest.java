@@ -14,8 +14,10 @@ import android.view.View;
 import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.lifecycle.ViewModelProvider;
-import in.rahulja.groupingmessages.db.CategoryDao;
-import in.rahulja.groupingmessages.db.SmsDao;
+import in.rahulja.groupingmessages.data.db.CategoryDao;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.DatabaseHelper;
+import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.SmsListViewModel;
@@ -57,7 +59,7 @@ public class SmsActivityVisibleDeleteTest {
       f.set(null, null);
     }
     ctx = application;
-    in.rahulja.groupingmessages.db.AppDatabase.get(ctx);
+    in.rahulja.groupingmessages.data.db.AppDatabase.get(ctx);
 
     Intent intent = new Intent(application, SmsActivity.class);
     intent.putExtra(SmsActivity.CATEGORY_ID, String.valueOf(SmsListViewModel.ALL_CATEGORIES));

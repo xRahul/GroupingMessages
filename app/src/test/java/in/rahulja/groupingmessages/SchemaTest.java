@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;

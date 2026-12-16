@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 
 import android.database.MatrixCursor;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.model.ConfigEntry;
 import in.rahulja.groupingmessages.model.Sms;

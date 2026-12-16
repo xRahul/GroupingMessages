@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.data.db;
 
 import android.content.ContentValues;
 import android.content.Context;

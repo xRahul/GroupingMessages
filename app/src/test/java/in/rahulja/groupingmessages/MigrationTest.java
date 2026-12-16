@@ -7,6 +7,8 @@ import static org.junit.Assert.fail;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
