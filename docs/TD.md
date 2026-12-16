@@ -14,24 +14,20 @@ training pipeline, and ViewModel inventory:
 
 ## TD2 Database and schema
 
-Current schema version: `DATABASE_VERSION = 4` (DatabaseContract.java:DATABASE_VERSION). Full per-version column sets,
+Current schema version: `DATABASE_VERSION = 4` (data/db/DatabaseContract.java:DATABASE_VERSION). Full per-version column sets,
 indexes, triggers, and the pinned Unknown seed are owned by
 [ARCHITECTURE](ARCHITECTURE.md#schema). Migration and validation rules:
 
 - Backup candidates are validated raw, read-only, against their declared
   `user_version` before any install; versions outside the supported range
-  are rejected by name (`DatabaseBackup.java:validateBackupFile` in
-  `data/backup/DatabaseBackup.java:validateBackupFile`).
+  are rejected by name (`data/backup/DatabaseBackup.java:validateBackupFile`).
 - Triggers are recreated then asserted inside the upgrade transaction
-  (`DatabaseHelper.java:ensureTriggers` in
-  `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:ensureTriggers`).
+  (`app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:ensureTriggers`).
 - Provider-id dedupe runs before the unique index, branched on column
   reality, merging trained rows
-  (`DatabaseHelper.java:dedupeProviderIds` in
-  `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:dedupeProviderIds`).
+  (`app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:dedupeProviderIds`).
 - Foreign keys are enabled in `onOpen`
-  (`DatabaseHelper.java:onOpen` in
-  `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:onOpen`).
+  (`app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:onOpen`).
 
 ## TD3 Ingest, sync, and threading
 
@@ -53,7 +49,7 @@ The final-tree dispatch inventory behind this invariant is recorded in
 
 ## TD4 Classification and training
 
-`SmsCategorizer` scores on-device; `TrainSms` applies corrections.
+`SmsCategorizer` scores on-device; `SmsTrainer` applies corrections.
 Similarity mode and threshold are per-mode preferences, not one shared
 value: `key_similarity_algorithm` selects the mode, and the per-mode
 threshold keys are `key_similarity_score_balanced`,
@@ -62,7 +58,7 @@ and `key_similarity_score_legacyLevenshtein` — all four are `android:key`ed
 in preferences
 (app/src/main/res/xml/preferences.xml:key_similarity_score_wordsOnly).
 The bare `key_similarity_score` is **migration-only** (the legacy single
-threshold, read and removed by `TrainSms.migrateLegacyThreshold`); it is
+threshold, read and removed by `SmsTrainer.migrateLegacyThreshold`); it is
 not an `android:key` in preferences
 (app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java:LEGACY_THRESHOLD_KEY).
 A legacy single stored threshold migrates to the legacy-mode key only
@@ -162,7 +158,7 @@ manual/CI (see test matrix below).
 | Area | Test files |
 |---|---|
 | Ingest, sync, bridge | ExternalContentBridgeTest.java, CategoriesViewModelTest.java, MainActivityPermissionTest.java |
-| Schema, migration, DAO | SchemaTest.java, MigrationTest.java, DaoTest.java, ModelLayerTest.java, RepositoryImportTest.java, SmsDaoPerformanceTest.java |
+| Schema, migration, DAO | SchemaTest.java, MigrationTest.java, DaoTest.java, ModelLayerTest.java, RepositoryImportTest.java |
 | Backup and restore | BackupCryptoTest.java, BackupRestoreTest.java, DatabaseBackupImportTest.java, ExportChoiceStateTest.java, ImportPlaintextConfirmationTest.java, BackupValidatorColumnsTest.java, SettingsBackupFlowTest.java, SettingsBackupControllerTest.java |
 | Classification and training | SmsCategorizerTest.java, CategorizationParityTest.java, EngineCoreTest.java, TrainSmsThresholdTest.java, TrainSmsChunkedTest.java, PerformanceBenchmarkTest.java, SuggestionGoldenTest.java |
 | Lists, swipe, undo | SmsListViewModelTest.java, SmsActivityPendingUndoTest.java, SmsActivityVisibleDeleteTest.java, SmsListArrayAdapterTest.java, DiffCallbackTest.java, SmsListItemHolderTest.java, SmsActivitySuggestionGenerationTest.java, SmsReviewCoordinatorTest.java |
@@ -216,15 +212,15 @@ repository, provider and SQL boundary rules.
 Baseline facts absorbed from the Phase-0 stub and later task records;
 counts below are re-derived by formula on the final tree, not copied.
 
-- Java sources: 34 files by formula `find app/src/main/java -name '*.java' | wc -l` (app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:MainActivity).
+- Java sources: 50 files by formula `find app/src/main/java -name '*.java' | wc -l` (app/src/main/java/in/rahulja/groupingmessages/MainActivity.java:MainActivity).
 - Static unit tests by formula `grep -rn '@Test' app/src/test | wc -l` = 317 occurrences (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Executed counts are generated snapshots recorded in task reports, not pinned in checked docs.
 - Unit test files by formula `find app/src/test -name '*.java' | wc -l` = 38 files (app/src/test/java/in/rahulja/groupingmessages/DaoTest.java:DaoTest). Instrumented test files by formula `find app/src/androidTest -name '*.java' | wc -l` = 3 files (app/src/androidTest/java/in/rahulja/groupingmessages/PlatformInsetsInstrumentedTest.java:PlatformInsetsInstrumentedTest). Files are enumerated in the TD8 matrix.
 - Lint severities come from the generated lint report parsed at verification time; no lint count is pinned in checked docs (generated snapshot, recorded in task reports).
-- Workflows: 7 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name).
+- Workflows: 11 files by formula `ls .github/workflows/*.yml | wc -l` (.github/workflows/ci.yml:name).
 - Manifest activities: 4 by formula count of `<activity` in `app/src/main/AndroidManifest.xml` (app/src/main/AndroidManifest.xml:MainActivity).
-- Dispatch inventory by formula `grep -rnE 'AppExecutors\.|ExecutorService|newSingleThreadExecutor|\.execute\(|\.submit\(' app/src/main/java | wc -l` = 52 lines (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+- Dispatch inventory by formula `grep -rnE 'AppExecutors\.|ExecutorService|newSingleThreadExecutor|\.execute\(|\.submit\(' app/src/main/java | wc -l` = 54 lines (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
 - Dispatch split by formula `grep -rnE 'AppExecutors\.(disk|main|network)\(' app/src/main/java | wc -l` = 47 lines: 16 call sites (disk), 30 call sites (main), 1 call sites (network) (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
-- Definition lines: 5 lines inside `app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java` (the `ExecutorService`, `newSingleThreadExecutor`, and `.execute(` lines), so 47 + 5 = 52 (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
+- Definition lines: 7 lines inside `app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java` (three `ExecutorService` matches including the import, two `newSingleThreadExecutor` factories, and two `.execute(` calls), so 47 + 7 = 54 (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
   The Task 1 classification at the baseline commit (disk-only DB access, zero main/direct DB sites) is preserved as the baseline fact; on the final tree there are still no `.submit(` sites and `.execute(` occurs only inside `AppExecutors` (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:DISK_IO).
 - Endpoint record: opt-in `key_check_updates` (default false); HEAD to
   `R.string.latest_release_url` =

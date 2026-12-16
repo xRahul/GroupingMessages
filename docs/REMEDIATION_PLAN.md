@@ -204,8 +204,8 @@ the tag-driven release, not the old auto-patch flow.
 - Replace `Long.parseLong(null)` with a helper `lastSmsTime(context)` returning `0L` on
   absent/invalid values.
 
-**Files:** `ExternalContentBridge.java`, `SmsDao.java`, `ConfigDao.java`,
-`DatabaseContract.java` if an ID watermark column is added.
+**Files:** `data/provider/ExternalContentBridge.java`, `data/db/SmsDao.java`, `data/db/ConfigDao.java`,
+`data/db/DatabaseContract.java` if an ID watermark column is added.
 
 **Tests (`ExternalContentBridgeTest`, `DaoTest`):**
 
@@ -230,7 +230,7 @@ the tag-driven release, not the old auto-patch flow.
 - `SchemaTest`/`MigrationTest`: inserting a row with a non-existent `category_id` raises
   `SQLiteConstraintException`; a v3 fixture with orphans migrates cleanly.
 
-**Files:** `DatabaseContract.java`, `DatabaseHelper.java`, tests.
+**Files:** `data/db/DatabaseContract.java`, `data/db/DatabaseHelper.java`, tests.
 
 **Acceptance:** `PRAGMA foreign_key_check` returns no rows on a migrated fixture.
 
@@ -304,8 +304,8 @@ list renders, no crash, no contacts query.
   tap-to-open.
 - `disconnect()` the connection in a `finally`.
 
-**Files:** `SettingsViewModel.java`, `SettingsFragment.java`, `preferences.xml`,
-`AppExecutors.java`, `strings.xml`, `VersionCheckTest.java`.
+**Files:** `vm/SettingsViewModel.java`, `SettingsFragment.java`, `preferences.xml`,
+`vm/AppExecutors.java`, `strings.xml`, `VersionCheckTest.java`.
 
 **Tests:**
 
@@ -362,7 +362,7 @@ the disk executor; no direct DAO call remains in an `onClick`.
 
 | ID | Change | Files | Test |
 |---|---|---|---|
-| C-01 | `Locale.ROOT` in `SmsFilter` | `SmsFilter.java` | Turkish-locale test |
+| C-01 | `Locale.ROOT` in `SmsFilter` | `util/SmsFilter.java` | Turkish-locale test |
 | C-02 | Debounce search (250 ms) and filter on the disk executor | `SmsActivity.java` | 10k-row timing smoke; no main-thread filter |
 | C-03 | Guard null dialog args and default to CREATE | `ui/AddCategoryFragment.java`, `MainActivity.java` | Robolectric null-args test |
 | C-04 | Pass the category row ID, not the TextView text | `ChangeCategoryActivity.java`, `ui/SmsListItemHolder.java` | result-intent test |
@@ -373,9 +373,9 @@ the disk executor; no direct DAO call remains in an `onClick`.
 | C-09 | `boolean` returns; delete unused methods | `CategoryDao`, `SmsListViewModel`, `DatabaseHelper` | compile + Error Prone |
 | C-10 | Remove 29 unused resources | `res/` | lint `UnusedResources` = 0 |
 | C-11 | Extract settings strings; fix "Apllication" | `SettingsFragment`, `preferences.xml`, `strings.xml` | lint `HardcodedText` |
-| C-12 | Chunk `IN (...)` at 900 | `SmsDao.java` | 2k-ID test |
+| C-12 | Chunk `IN (...)` at 900 | `data/db/SmsDao.java` | 2k-ID test |
 | C-13 | Use `_ID = similar_to` for self-trained | `SmsDao.getSelfTrained` | DAO test |
-| C-14 | try-with-resources + `getColumnIndexOrThrow` for the inbox cursor | `ExternalContentBridge.java` | provider with missing column -> controlled error |
+| C-14 | try-with-resources + `getColumnIndexOrThrow` for the inbox cursor | `data/provider/ExternalContentBridge.java` | provider with missing column -> controlled error |
 | C-15 | Global search (highest-value feature) | `MainActivity`, `SmsActivity`/new query | search across categories, 10k rows |
 | C-16 | Instant ingest decision | `RECEIVE_SMS` receiver or WorkManager | device test; permission rationale |
 | C-17 | Tests for dedupe/import/main-thread | test tree | see S-01/S-03/S-07 |

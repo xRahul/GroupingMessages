@@ -57,7 +57,7 @@ marked as such.
 | Released APK (live check) | Signature verifies (`CN=Rahul`, SHA-256 `6a81…06a`); `versionCode` 10703 / 1.7.3; target 36; no `debuggable`/`testOnly` | `apksigner verify`, `aapt2 dump badging` on the downloaded asset |
 | SDK levels | min 24, compile 36, target 36 | `build.gradle:14-16` |
 | Build toolchain | AGP 9.3.1, Gradle 9.7.1, JDK 21 build, Java 17 source/target | `gradle/libs.versions.toml`, wrapper, `app/build.gradle` |
-| Database | Schema v4, foreign keys enabled in `onOpen` | `DatabaseContract.java:7`, `DatabaseHelper.java` |
+| Database | Schema v4, foreign keys enabled in `onOpen` | `data/db/DatabaseContract.java:7`, `data/db/DatabaseHelper.java` |
 | F-Droid listing | **Not listed**: package page returns HTTP 404; a sampled RFP search returned no match | `https://f-droid.org/en/packages/in.rahulja.groupingmessages/` |
 | IzzyOnDroid listing | No listing found in sampled checks; not used as evidence for P-14 | old package URL 404; site search |
 | Play distribution | Not targeted, by design | `README.md`, `docs/PRD.md` |
@@ -98,16 +98,16 @@ screenshots, TalkBack checks, and the first-run flow still need a device.
 
 | Area | Current behaviour | Main code |
 |---|---|---|
-| Inbox ingest | Reads inbox rows newer than `lastSmsTime` when `MainActivity` resumes; deduplicates by provider `_ID` | `MainActivity.java:170` → `CategoriesViewModel.java:64` → `ExternalContentBridge.java:28-110` → `SmsDao.storeTrainedInboxSms` |
+| Inbox ingest | Reads inbox rows newer than `lastSmsTime` when `MainActivity` resumes; deduplicates by provider `_ID` | `MainActivity.java:170` → `vm/CategoriesViewModel.java:64` → `data/provider/ExternalContentBridge.java:28-110` → `SmsDao.storeTrainedInboxSms` |
 | Classification | 1-nearest-exemplar over the user's trained exemplars; word TF-IDF cosine + character-trigram Dice; four modes; configurable threshold | `classify/SmsCategorizer.java`, `classify/TextVectorizer.java`, `classify/CharTrigramProfile.java` |
-| Training | Moving a message to a category makes it an exemplar (`similar_to = _id`, score 1.0), then re-scores existing similar messages | `SmsActivity.java:280-360` → `TrainSms.retrainExistingSms` → `SmsDao.storeReTrainedSms` |
+| Training | Moving a message to a category makes it an exemplar (`similar_to = _id`, score 1.0), then re-scores existing similar messages | `SmsActivity.java:280-360` → `SmsTrainer.retrainExistingSms` → `SmsDao.storeReTrainedSms` |
 | Categories | Create, rename/recolour, soft-delete; built-in Unknown (id 1); per-category unread/read counts; mark-all-read; delete-all-messages-in-category | `MainActivity`, `AddCategoryFragment`, `CategoryListItemHolder`, `CategoryDao`, `SmsDao` |
 | Message list | Per-category list, newest first; tap marks read; long-press absent; swipe-left delete with undo; “Change Category” picker | `SmsActivity`, `SmsListArrayAdapter`, `SmsListItemHolder`, `SwipeUtil`, `ChangeCategoryActivity` |
-| Search | Text/sender/contact-name search **inside one category only**; filters the already-loaded list on the UI thread per keystroke | `SmsActivity.java:130-151`, `SmsFilter.java` |
+| Search | Text/sender/contact-name search **inside one category only**; filters the already-loaded list on the UI thread per keystroke | `SmsActivity.java:130-151`, `util/SmsFilter.java` |
 | Read state | `read` and `seen` columns; counts computed per category; no explicit “mark unread” | `SmsDao.setSmsAsRead`, `CategoriesViewModel` |
-| Backup / restore | User-picked SAF file; plaintext SQLite; warning dialog; header, integrity, schema and table validation on import; atomic replace | `SettingsFragment.java:163-260`, `DatabaseBackup.java` |
-| Settings | Similarity mode, threshold, update-check opt-in, reset model, reset model + delete categories, export/import, developer/version links | `preferences.xml`, `SettingsFragment.java`, `SettingsViewModel.java` |
-| Update check | Opt-in HTTPS HEAD to the GitHub `releases/latest` redirect; validates repository URL; normalizes `v` prefix | `SettingsViewModel.java` |
+| Backup / restore | User-picked SAF file; plaintext SQLite; warning dialog; header, integrity, schema and table validation on import; atomic replace | `SettingsFragment.java:163-260`, `data/backup/DatabaseBackup.java` |
+| Settings | Similarity mode, threshold, update-check opt-in, reset model, reset model + delete categories, export/import, developer/version links | `preferences.xml`, `SettingsFragment.java`, `vm/SettingsViewModel.java` |
+| Update check | Opt-in HTTPS HEAD to the GitHub `releases/latest` redirect; validates repository URL; normalizes `v` prefix | `vm/SettingsViewModel.java` |
 | Privacy boundary | No analytics, ads, accounts, cloud sync, WebView, dynamic code; SMS content never intentionally logged; `FLAG_SECURE` on the message screen; OS backup disabled | `AndroidManifest.xml`, `SmsActivity.java:58-62` |
 | Permissions | `READ_SMS` required; `READ_CONTACTS` requested but optional; `INTERNET` only for the opt-in update check | `AndroidManifest.xml:7-9`, `MainActivity.java:176-233` |
 | Distribution | GitHub releases; F-Droid recipe and Fastlane metadata committed; store validation workflow; no active store listing yet | `metadata/`, `fastlane/`, `.github/workflows/store.yml` |
@@ -147,16 +147,16 @@ correctness · **P2** material quality · **P3** polish.
 
 | ID | Severity | Finding | Evidence | Impact |
 |---|---|---|---|---|
-| P-01 | **P2 (accepted)** | Messages are categorized only when the app opens. There is no `BroadcastReceiver`, `Service`, or scheduler. | `MainActivity.java:170`; `CategoriesViewModel.java:64`; no `RECEIVE_SMS` or receiver in `AndroidManifest.xml` | A message received while the app is closed sits uncategorized until the user opens the app. Decision 2026-11-21: keep on-open sync; the README now says so. |
+| P-01 | **P2 (accepted)** | Messages are categorized only when the app opens. There is no `BroadcastReceiver`, `Service`, or scheduler. | `MainActivity.java:170`; `vm/CategoriesViewModel.java:64`; no `RECEIVE_SMS` or receiver in `AndroidManifest.xml` | A message received while the app is closed sits uncategorized until the user opens the app. Decision 2026-11-21: keep on-open sync; the README now says so. |
 | P-02 | **P0** | No global search. Search exists only inside an already-open category. | `res/menu/menu_main.xml` has only Settings; `res/menu/menu_sms.xml` has search; `SmsActivity.java:211-245` | Users must guess the category before searching. Highest-value missing utility. |
-| P-03 | **P1** | In-category search filters the full list synchronously on the UI thread on every keystroke; no debounce or stale-result guard. | `SmsActivity.java:130-151`; `SmsFilter.java:17-58` | Jank on large inboxes; worst on slow devices. Desktop benchmark: 10k rows × 20 queries = 65 ms, ~3.25 ms/query; Android + DiffUtil is worse. |
+| P-03 | **P1** | In-category search filters the full list synchronously on the UI thread on every keystroke; no debounce or stale-result guard. | `SmsActivity.java:130-151`; `util/SmsFilter.java:17-58` | Jank on large inboxes; worst on slow devices. Desktop benchmark: 10k rows × 20 queries = 65 ms, ~3.25 ms/query; Android + DiffUtil is worse. |
 | P-04 | **P1** | First-pass classification and retraining score the same pair against different IDF corpora, so the same pair can cross the threshold differently. | `training/SmsTrainer.java:60` builds a batch over exemplars; `training/SmsTrainer.java:221-223` builds a batch over **all** stored SMS | Corrections can propagate inconsistently; “similar” means different things in the two paths. |
-| P-05 | **P1 (fixed)** | Classification confidence was stored (`similarity_score`, Java constant `KEY_SIM_SCORE`) but invisible; Unknown was a dead end with no suggested category. | Score now exposed by `Sms.fromCursor`, shown in `SmsListItemHolder`, and the Review-unclassified screen suggests a best category | Users can judge auto-categorisation and accept a suggestion in one tap. |
+| P-05 | **P1 (fixed)** | Classification confidence was stored (`similarity_score`, Java constant `KEY_SIM_SCORE`) but invisible; Unknown was a dead end with no suggested category. | Score now exposed by `SmsMapper.fromCursor`, shown in `SmsListItemHolder`, and the Review-unclassified screen suggests a best category | Users can judge auto-categorisation and accept a suggestion in one tap. |
 | P-06 | **P1** | `sender_type` is computed and stored but no rule path reads it; there are no sender rules. | `CategoriesViewModel.addSenderTypeToListOfSms`; the only consumers are the schema and the ingest classifier | Bank/OTP/transaction senders that are obvious from the address still depend on text similarity. Deterministic rules would improve accuracy and explainability. |
-| P-07 | **P1 (fixed)** | Backups were plaintext SQLite only. | `DatabaseBackup.java` now supports an optional AES-256-GCM container via `BackupCrypto`; plaintext import remains for compatibility | Anyone who obtains a plaintext export still gets every stored message and sender address, but users can now set a passphrase. Contact names are resolved at runtime and are not stored in the database. |
+| P-07 | **P1 (fixed)** | Backups were plaintext SQLite only. | `data/backup/DatabaseBackup.java` now supports an optional AES-256-GCM container via `BackupCrypto`; plaintext import remains for compatibility | Anyone who obtains a plaintext export still gets every stored message and sender address, but users can now set a passphrase. Contact names are resolved at runtime and are not stored in the database. |
 | P-08 | **P2 (mostly fixed)** | Light-only theme and hardcoded colours; category colours are used as backgrounds without contrast handling. | `styles.xml` now uses DayNight; row colours resolve Material surface tokens; category text colour follows background luminance | Dark mode is implemented; a device visual/TalkBack pass remains. |
-| P-09 | **P2** | Large `IN (...)` mutations are not chunked. | `SmsDao.updateIds` (`SmsDao.java:402-425`) builds one placeholder per ID | Selections above SQLite’s bind-variable limit fail. Blocks safe batch actions. |
-| P-10 | **P2** | Inbox cursor is closed manually, not with try-with-resources. | `ExternalContentBridge.java:48-100` | A cursor leak if an exception occurs between query and close. |
+| P-09 | **P2** | Large `IN (...)` mutations are not chunked. | `SmsDao.updateIds` (`data/db/SmsDao.java:402-425`) builds one placeholder per ID | Selections above SQLite’s bind-variable limit fail. Blocks safe batch actions. |
+| P-10 | **P2** | Inbox cursor is closed manually, not with try-with-resources. | `data/provider/ExternalContentBridge.java:48-100` | A cursor leak if an exception occurs between query and close. |
 | P-11 | **P2** | Documentation drift. | `README.md:24`; `docs/ARCHITECTURE.md:48` (claims remaining UI-thread DB queries), `:117` (“Schema v3”), `:131` (“foreign keys OFF”) | Reviewers and future agents get a false model of the app. |
 | P-12 | **P2** | Fastlane changelog only covers 1.7.0; 1.7.1–1.7.3 have no changelog entries. | `fastlane/metadata/android/en-US/changelogs/10700.txt` is the only file | Store/update surfaces can show stale or missing release notes. |
 | P-13 | **P3 (fixed)** | Dependency lag. | Upgraded to AGP 9.5.2, Gradle 9.9.2, Lifecycle 2.11.1, Mockito 5.24.0, Robolectric 4.18.1, SonarQube 7.6.0.18749; `resConfigs` migrated to `androidResources.localeFilters` | Local unit, lint, and debug builds are green; CI and instrumented runs still need a push. |
@@ -360,7 +360,7 @@ off. The code is better than the document.
   and the current adapters/holders.
 - `grep` for “Schema v3” and “foreign-key enforcement is OFF” returns nothing.
 
-**Verification.** `grep -n` the claims against `DatabaseContract.java:7`,
+**Verification.** `grep -n` the claims against `data/db/DatabaseContract.java:7`,
 `DatabaseHelper.onOpen`, and the list of `AppExecutors.disk` call sites.
 
 ---
@@ -701,7 +701,7 @@ lists.
 2. Chunk `updateIds` at 900 IDs per statement, preserving parameterized args.
 3. Add a test with 1,000+ IDs and a cursor-exception test if practical.
 
-**Files.** `ExternalContentBridge.java`, `SmsDao.java`, tests.
+**Files.** `data/provider/ExternalContentBridge.java`, `data/db/SmsDao.java`, tests.
 
 **Acceptance.**
 - No manual `cursor.close()` remains in the inbox query.
@@ -737,7 +737,7 @@ similarity.
    them consistent with the DB validation.
 
 **Files.** `DatabaseContract`, `DatabaseHelper` (v5 migration), new DAO,
-`TrainSms`/ingest path, `ChangeCategoryActivity`, Settings, tests.
+`SmsTrainer`/ingest path, `ChangeCategoryActivity`, Settings, tests.
 
 **Acceptance.**
 - A rule beats the classifier for the same sender.

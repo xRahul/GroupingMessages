@@ -33,7 +33,7 @@ falls back to the raw address.
 Opening the app syncs the system inbox (`CategoriesViewModel.syncLatestSms`
 in `vm/CategoriesViewModel.java:syncLatestSms`). Rows import exactly once
 across repeated syncs, including rows that share a timestamp and rows whose
-provider id is null (`ExternalContentBridge.java:getLatestSmsFromInbox` and
+provider id is null (`data/provider/ExternalContentBridge.java:getLatestSmsFromInbox` and
 the keyset loop in `ExternalContentBridge`).
 
 ### F3 Categories
@@ -42,12 +42,12 @@ the keyset loop in `ExternalContentBridge`).
 rename, recolor, hide, and delete categories. Deleting a category reassigns
 its messages to Unknown and hides the category in one atomic transaction;
 the seeded Unknown category itself can never be deleted or hidden
-(`CategoryDao.java:deleteCategory`).
+(`data/db/CategoryDao.java:deleteCategory`).
 
 ### F4 Message list and search
 
 `SmsActivity` shows the messages of one category (or all messages), paged
-deterministically with a keyset cursor (`SmsDao.java:getVisibleByCategoryPage`).
+deterministically with a keyset cursor (`data/db/SmsDao.java:getVisibleByCategoryPage`).
 Search matches message text, sender address, and contact name within the
 current scope
 (app/src/main/java/in/rahulja/groupingmessages/SmsActivity.java:onSearchQueryChanged).

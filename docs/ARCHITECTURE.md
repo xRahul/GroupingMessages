@@ -8,48 +8,80 @@ version-free.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│ UI: Activities + ListAdapter/DiffUtil (ui/)                         │
-│     MainActivity, SmsActivity, ChangeCategoryActivity,              │
-│     SettingsActivity (+ SettingsFragment, fragments, adapters)      │
+│ Root components: MainActivity, SmsActivity, SettingsActivity,       │
+│     ChangeCategoryActivity, SettingsFragment                       │
 ├─────────────────────────────────────────────────────────────────────┤
-│ ViewModel (vm/)                                                     │
-│     CategoriesViewModel   SmsListViewModel   SettingsViewModel      │
-│     expose LiveData; bulk/pipeline work via AppExecutors            │
+│ UI (ui/): adapters/holders, DiffUtil callbacks, SwipeUtil,          │
+│     AddCategoryFragment, SettingsBackupController,                  │
+│     SmsReviewCoordinator                                            │
 ├─────────────────────────────────────────────────────────────────────┤
-│ DAO (data/db/)               Engine (classify/)                     │
-│     CategoryDao  SmsDao      TextVectorizer                         │
-│     ConfigDao                CharTrigramProfile                     │
-│                              SmsCategorizer                         │
+│ ViewModel (vm/): CategoriesViewModel, SmsListViewModel,             │
+│     SettingsViewModel; dispatch through AppExecutors                │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Database: AppDatabase singleton → DatabaseHelper (SQLiteOpenHelper) │
-│     DatabaseBackup (export/import)                                  │
+│ Domain/classify/training: domain/Suggestion (pure), classify/       │
+│     pure engine, training/SmsTrainer                                │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Sources/bridges: ExternalContentBridge (inbox SMS, contacts),       │
-│     TrainSms (training pipeline), model/ POJOs (Sms, Category)      │
+│ Data seams: data/repository (SmsRepository, CategoryRepository),    │
+│     data/provider (SmsProviderGateway, AndroidSmsProviderGateway)   │
+├─────────────────────────────────────────────────────────────────────┤
+│ Persistence/backup/mapping: data/db (AppDatabase, DatabaseHelper,   │
+│     DatabaseContract, DAOs), data/backup (DatabaseBackup,           │
+│     BackupCrypto, BackupRepository), data/mapping (mappers)         │
+├─────────────────────────────────────────────────────────────────────┤
+│ Android-free model/util: model/ records (Sms, Category, ConfigEntry),│
+│     util/SmsFilter                                                  │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-- **model/** — plain data holders (`Sms`, `Category`) with cursor mapping.
-- **data/db/** — static-style DAOs (`CategoryDao`, `SmsDao`, `ConfigDao`) operating on
-  `SQLiteDatabase` obtained from the `AppDatabase` singleton, which delegates to the
-  `DatabaseHelper` `SQLiteOpenHelper`. `DatabaseBackup` handles export/import.
-- **vm/** — `AndroidViewModel`s exposing `MutableLiveData`; they push disk work onto
-  `AppExecutors.disk()` and post results back with `AppExecutors.main()`.
+- **Root package** — manifest-bound entry points (`MainActivity`, `SmsActivity`,
+  `SettingsActivity`, `ChangeCategoryActivity`) plus `SettingsFragment`.
+  Activities observe `LiveData` and render lists with `ListAdapter` + `DiffUtil`
+  callbacks; product flows are owned by [PRD](PRD.md).
 - **ui/** — non-entry UI: adapters and holders, `DiffUtil` callbacks
-  (`CategoryDiffCallback`, `SmsDiffCallback`), `SwipeUtil`, `AddCategoryFragment`.
-- **Activities** — observe `LiveData` and render lists with `ListAdapter` +
-  `DiffUtil` callbacks. No business logic.
-- **classify/** — pure-Java categorization engine, no Android dependencies
-  (unit-testable without Robolectric).
+  (`CategoryDiffCallback`, `SmsDiffCallback`), `SwipeUtil`, `AddCategoryFragment`,
+  `SettingsBackupController` (Settings backup dialog/picker/disk orchestration),
+  and `SmsReviewCoordinator` (review load/merge/generation-guard orchestration).
+- **vm/** — `AndroidViewModel`s exposing `MutableLiveData`; they push disk work
+  onto `AppExecutors.disk()` and post results back with `AppExecutors.main()`.
+  `AppExecutors` also owns the separate `network()` executor used by the opt-in
+  update check.
+- **training/** — `SmsTrainer` owns Android `Context`/`SharedPreferences` training
+  orchestration and the migration-only `LEGACY_THRESHOLD_KEY`.
+- **domain/** — Android-free value types (`Suggestion`); **classify/** — pure-Java
+  categorization engine, no Android dependencies (unit-testable without
+  Robolectric).
+- **data/** — persistence and external seams:
+  - `data/db/` — static-style DAOs (`CategoryDao`, `SmsDao` facade with
+    package-private `SmsDaoQueries`/`SmsDaoMutations`/`SmsDaoInbox`, `ConfigDao`)
+    operating on `SQLiteDatabase` obtained from the `AppDatabase` singleton, which
+    delegates to `DatabaseHelper`. `DatabaseContract` is the schema/validator/map
+    vocabulary; the schema is unchanged (see [Schema](#schema)).
+  - `data/backup/` — raw SQLite export/import (`DatabaseBackup`), encrypted
+    container (`BackupCrypto`), and `BackupRepository` stream wrapper; backup
+    file locations stay under `data/backup/` and the swap contract is unchanged
+    (`app/src/main/java/in/rahulja/groupingmessages/data/db/AppDatabase.java:get`).
+  - `data/mapping/` — cursor/`ContentValues` mappers (`SmsMapper`,
+    `CategoryMapper`, `ConfigEntryMapper`) using `DatabaseContract` constants.
+  - `data/provider/` — read-only `SmsProviderGateway` port and
+    `AndroidSmsProviderGateway` over `ExternalContentBridge` (inbox batches,
+    contact names); no provider writes/deletes or watermark persistence.
+  - `data/repository/` — `SmsRepository`/`CategoryRepository` interfaces and
+    `*Impl` delegates consumed by ViewModels/coordinators. Repositories fetch
+    `AppDatabase.get(context)` per operation through the static DAOs and never
+    cache a `SQLiteDatabase` handle.
+- **model/** — Android-free plain data records (`Sms`, `Category`, `ConfigEntry`)
+  with no outgoing project dependencies.
+- **util/** — `SmsFilter` search filter over `model.Sms` and contact names.
 
 ## Threading model
 
 `AppExecutors` (vm/AppExecutors.java) provides:
 
 - `disk(Runnable)` / `disk(Runnable, onError)` — a single-threaded executor
-  serializing bulk/pipeline work (inbox sync, training, backup/import).
-  Serial execution means pipelined work never overlaps; do not add new
-  database work on the UI thread. The overload routes any failure (including
+  serializing bulk/pipeline work (inbox sync, training, review scoring,
+  backup/import). Serial execution means pipelined work never overlaps; do not
+  add new database or provider work on the UI thread, and do not add new
+  executors outside `AppExecutors`. The overload routes any failure (including
   a rejected submission) to the main-thread error callback, so callers
   guarantee completion in one place instead of spreading try/catch
   (app/src/main/java/in/rahulja/groupingmessages/vm/AppExecutors.java:disk).
@@ -64,30 +96,35 @@ queries built from user selections (batch move/read/delete, retrain sets)
 split their `IN (...)` lists into groups under the cap instead of
 growing one statement without bound.
 
-Flow example (`CategoriesViewModel.syncLatestSms`): disk thread reads inbox → trains →
-stores → main thread updates LiveData → Activity re-renders via DiffUtil.
+Flow example (`CategoriesViewModel.syncLatestSms`): disk thread reads inbox batches
+through the provider gateway → trains with `SmsTrainer` → stores through the
+repository/DAO → main thread updates LiveData → Activity re-renders via DiffUtil.
 
 Database backup/export additionally serialize against all other access by holding
-`synchronized (AppDatabase.class)` for the whole file swap (see Backup format notes).
+`synchronized (AppDatabase.class)` for the whole file swap; this swap contract
+(`app/src/main/java/in/rahulja/groupingmessages/data/db/AppDatabase.java:get`) is
+unchanged, and sequence rules are owned by [TD5](TD.md#td5-backup-and-restore).
 
 ## Training & classification pipeline
 
 Everything below runs locally. Entry points:
 
-1. **Import new inbox messages** — `ExternalContentBridge.getLatestSmsFromInbox`
-   fetches inbox rows newer than the stored `lastSmsTime` config value;
-   `CategoriesViewModel.syncLatestSms` hands them plus the *exemplar* set to
-   `TrainSms.getTrainedListOfSms`, which stores results via `SmsDao`.
+1. **Import new inbox messages** — the read-only provider gateway
+   (`data/provider/AndroidSmsProviderGateway` over `ExternalContentBridge`) fetches
+   bounded inbox batches newer than the stored `lastSmsTime` config value;
+   `CategoriesViewModel.syncLatestSms` hands each batch plus the *exemplar* set to
+   `SmsTrainer.getTrainedListOfSms`, stores it through `SmsRepository`, and
+   persists the watermark after the batches.
 2. **Exemplars** — self-trained messages: stored SMS where `_id == similar_to` and
    `sim_score = 1.0` (created when the user moves a message into a category).
 3. **Retrain propagation** — when a message is trained,
-   `TrainSms.retrainExistingSms` re-scores every stored SMS against the new exemplar
+   `SmsTrainer.retrainExistingSms` re-scores every stored SMS against the new exemplar
    and moves those scoring at/above threshold (and better than their current score)
    into the same category.
 
 ### Preprocessing
 
-`TrainSms.cleanString`: lowercase, digits collapsed to `'1'`, punctuation stripped
+`SmsTrainer.cleanString`: lowercase, digits collapsed to `'1'`, punctuation stripped
 (single-pass char loop), WordNet-derived stop words removed. Cleaning applies to
 `address + " "` + body unless a cleaned text already exists.
 
@@ -123,7 +160,7 @@ Everything below runs locally. Entry points:
   `key_similarity_score_wordsOnly`, `key_similarity_score_charactersOnly`,
   `key_similarity_score_legacyLevenshtein`) store a percent. The bare
   `key_similarity_score` is migration-only (legacy single threshold; see
-  TrainSms migration), not a preference key. Default depends on mode:
+  `SmsTrainer.migrateLegacyThreshold`), not a preference key. Default depends on mode:
   **25%** for balanced-family modes (hybrid scores live on a lower absolute scale than whole-string similarity) (app/src/main/java/in/rahulja/groupingmessages/classify/SmsCategorizer.java:defaultThresholdPercent), **80%** for `legacyLevenshtein` (the historical default) (app/src/main/java/in/rahulja/groupingmessages/classify/SmsCategorizer.java:defaultThresholdPercent).
 - A new SMS takes its best-scoring exemplar's category if the score ≥ threshold;
   ties go to the first exemplar in pipeline order. Otherwise it falls back to the
@@ -175,7 +212,7 @@ handled by column-reality branching at upgrade
 > the indexes are recreated
 > (app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:onOpen).
 
-All three tables carry `created_at`/`updated_at` defaults plus `updated_at` triggers (recreate-then-assert on upgrade, `DatabaseHelper.java:ensureTriggers`).
+All three tables carry `created_at`/`updated_at` defaults plus `updated_at` triggers (recreate-then-assert on upgrade, `app/src/main/java/in/rahulja/groupingmessages/data/db/DatabaseHelper.java:ensureTriggers`).
 
 Indexes (v3 + v4):
 
@@ -192,13 +229,15 @@ and visibility-filtered count queries.
 
 ## Backup format
 
-This section owns the backup format. Other SSOT documents link here
-instead of restating container details; sequence rules live in
+This section owns the backup format and swap/location facts. Other SSOT documents
+link here instead of restating container details; sequence rules live in
 [TD5](TD.md#td5-backup-and-restore).
 
 `data/backup/DatabaseBackup` copies the raw SQLite database file — not SQL dumps.
 Plaintext is the default export; a passphrase writes the encrypted
 container from `data/backup/BackupCrypto` instead of plaintext SQLite.
+`data/backup/BackupRepository` wraps the stream entry points (`exportTo`,
+`exportEncryptedTo`, `importFrom`) for `ui/SettingsBackupController` and ViewModels.
 
 Container facts (current writes are the v-next format):
 
@@ -218,32 +257,24 @@ Container facts (current writes are the v-next format):
 - Legacy `GMBK1` has no length field; its failures keep the
   truncated-or-corrupt wording at the import layer.
 
-Sequence facts (detail in TD5):
+Sequence and failure rules are owned by [TD5](TD.md#td5-backup-and-restore);
+the swap/serialization contract remains in `data/db/AppDatabase.java:get`.
 
-- **Export (current UI):** checkpoint the WAL, close the live DB under
-  `synchronized (AppDatabase.class)`, stream to the user-picked SAF
-  document. New-file creation is the default; overwrite needs explicit
-  confirmation.
-- **Import (current UI):** counted copy to sibling temps
-  (`.import.tmp`, `.import.plain.tmp`), header classification, raw
-  read-only validation (`DatabaseBackup.java:validateBackupFile`),
-  `wal_checkpoint(TRUNCATE)`, close, sidecar removal, atomic rename,
-  reopen. A busy checkpoint aborts with the live DB untouched.
-- **Legacy path:** `exportDb`/`importDb` keep the old fixed-path file in
+- The legacy fixed-path `exportDb`/`importDb` helpers remain in
   `getExternalFilesDir(null)` for backward compatibility and tests; the
-  Settings UI no longer uses it.
-- Both operations hold `synchronized (AppDatabase.class)` for the swap;
-  cleanup deletes both temps in `finally` on `IOException` and
-  `RuntimeException`; an orphan sweep at startup removes leftovers.
-- The passphrase is never stored. Restoring across schema versions
-  relies on `SQLiteOpenHelper`'s upgrade path after import.
+  Settings UI no longer uses them.
+- Both operations hold `synchronized (AppDatabase.class)` for the swap; an
+  orphan sweep at startup removes leftovers
+  (`data/backup/DatabaseBackup.java:sweepImportOrphans`).
+- The passphrase is never stored. Restoring across schema versions relies on
+  `SQLiteOpenHelper`'s upgrade path after import.
 
 ## ViewModel inventory
 
 | ViewModel | LiveData exposed | Commands |
 |---|---|---|
 | `CategoriesViewModel` | categories list, unread/read counts per category, newly-added-SMS count, added-category name | `refresh`, `syncLatestSms`, `addCategory`, `deleteCategory` (guarded: Unknown id 1 never deleted), one-shot events consumed via `consume...()` |
-| `SmsListViewModel` | sms list for the open category | `refresh(categoryId)`, `swipeDelete` (hides self-trained, deletes untrained — decision lives in `SmsDao.deleteSmsByMap`), `markRead(ids)`, `moveToCategory(ids, targetId)` |
+| `SmsListViewModel` | sms list for the open category | `refresh(categoryId)`, `swipeDelete` (snapshot/delete via repository; self-trained rows hidden, untrained rows deleted by `data/db/SmsDaoMutations.java:deleteSmsByIds`), `markRead(ids)`, `moveToCategory(ids, targetId)` |
 | `SettingsViewModel` | `VersionState` (`UP_TO_DATE`/`OUTDATED`/`ERROR`/`DISABLED`/`UNTRUSTED_URL`/`HTTP_ERROR`) | `checkLatestVersion()` — reads the opt-in preference, runs on the network executor, resolves the GitHub releases redirect without following it, accepts only the allowlisted HTTPS GitHub release URLs for this repository, normalizes a leading `v` (app/src/main/java/in/rahulja/groupingmessages/vm/SettingsViewModel.java:resolveRedirect) |
 
 ## Network surface
