@@ -112,6 +112,15 @@ tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
     sourceDirectories.setFrom(jacocoSourceDirs)
     classDirectories.setFrom(jacocoClassDirs)
     executionData.setFrom(jacocoExecData)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.08 // jacocoTestCoverageVerification floor
+            }
+        }
+    }
 }
 
 configurations.configureEach {
