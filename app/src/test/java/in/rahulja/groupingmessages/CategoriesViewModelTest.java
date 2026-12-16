@@ -14,6 +14,7 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Looper;
+import in.rahulja.groupingmessages.data.provider.SmsProviderGateway;
 import in.rahulja.groupingmessages.data.repository.CategoryRepository;
 import in.rahulja.groupingmessages.data.repository.SmsRepository;
 import in.rahulja.groupingmessages.db.AppDatabase;
@@ -33,6 +34,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.Before;
@@ -483,6 +485,41 @@ public class CategoriesViewModelTest {
     assertTrue(mapped.watermarkFrozen);
   }
 
+  @Test
+  public void fakeProviderGatewayCalledOnceAndPersistsWatermarkOnlyAfterCompletion()
+      throws InterruptedException {
+    FakeCategoryRepository fakeCategories = new FakeCategoryRepository();
+    FakeSmsRepository fakeSms = new FakeSmsRepository();
+    fakeSms.storeResults.add(new SmsRepository.InboxStoreResult(2L, 111L, true));
+    fakeSms.storeResults.add(new SmsRepository.InboxStoreResult(3L, 222L, false));
+
+    FakeSmsProviderGateway fakeGateway = new FakeSmsProviderGateway(fakeSms);
+    fakeGateway.batches.add(Collections.singletonList(smsMap(1700000000000L, "fake-first", 1L)));
+    fakeGateway.batches.add(Collections.singletonList(smsMap(1700000001000L, "fake-second", 1L)));
+
+    CategoriesViewModel vm =
+        new CategoriesViewModel(
+            RuntimeEnvironment.getApplication(), fakeCategories, fakeSms, fakeGateway);
+    vm.syncLatestSms();
+    runPendingWorkToCompletion();
+    runPendingWorkToCompletion();
+
+    assertEquals(1, fakeGateway.fetchCalls);
+    assertFalse(
+        "watermark must be persisted only after gateway batches complete",
+        fakeGateway.watermarkPersistedDuringFetch);
+    assertEquals(Long.valueOf(5L), vm.getNewlyAddedSmsCount().getValue());
+    assertEquals(2, fakeSms.storeWatermarks.size());
+    assertEquals(Long.valueOf(0L), fakeSms.storeWatermarks.get(0));
+    assertFalse(fakeSms.storeFrozenFlags.get(0));
+    assertEquals(Long.valueOf(111L), fakeSms.storeWatermarks.get(1));
+    assertTrue(fakeSms.storeFrozenFlags.get(1));
+    assertEquals(Long.valueOf(222L), fakeSms.persistedWatermark);
+    assertAllOnDiskThread(fakeCategories.callThreads);
+    assertAllOnDiskThread(fakeSms.callThreads);
+    assertAllOnDiskThread(fakeGateway.callThreads);
+  }
+
   private static void assertAllOnDiskThread(List<Thread> threads) {
     assertFalse(threads.isEmpty());
     Thread mainThread = Looper.getMainLooper().getThread();
@@ -628,6 +665,38 @@ public class CategoriesViewModelTest {
     public int deleteSmsByIds(Context context, List<Long> ids) {
       recordCall();
       return 0;
+    }
+  }
+
+  private static final class FakeSmsProviderGateway implements SmsProviderGateway {
+    final List<Thread> callThreads = new ArrayList<>();
+    final List<List<Map<String, String>>> batches = new ArrayList<>();
+    private final FakeSmsRepository smsRepository;
+    int fetchCalls;
+    boolean watermarkPersistedDuringFetch;
+
+    FakeSmsProviderGateway(FakeSmsRepository smsRepository) {
+      this.smsRepository = smsRepository;
+    }
+
+    @Override
+    public void fetchLatestSmsInBatches(Context context, BatchConsumer consumer) {
+      callThreads.add(Thread.currentThread());
+      fetchCalls++;
+      for (List<Map<String, String>> batch : batches) {
+        consumer.onBatch(batch);
+        if (smsRepository.persistedWatermark != null) {
+          watermarkPersistedDuringFetch = true;
+        }
+      }
+      if (smsRepository.persistedWatermark != null) {
+        watermarkPersistedDuringFetch = true;
+      }
+    }
+
+    @Override
+    public Map<String, String> getContactNames(Context context, Set<String> addressSet) {
+      return Collections.emptyMap();
     }
   }
 }

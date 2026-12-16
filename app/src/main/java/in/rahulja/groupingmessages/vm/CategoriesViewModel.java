@@ -7,9 +7,10 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import in.rahulja.groupingmessages.DatabaseContract;
-import in.rahulja.groupingmessages.ExternalContentBridge;
 import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.TrainSms;
+import in.rahulja.groupingmessages.data.provider.AndroidSmsProviderGateway;
+import in.rahulja.groupingmessages.data.provider.SmsProviderGateway;
 import in.rahulja.groupingmessages.data.repository.CategoryRepository;
 import in.rahulja.groupingmessages.data.repository.CategoryRepositoryImpl;
 import in.rahulja.groupingmessages.data.repository.SmsRepository;
@@ -28,6 +29,7 @@ public class CategoriesViewModel extends AndroidViewModel {
 
   private final CategoryRepository categoryRepository;
   private final SmsRepository smsRepository;
+  private final SmsProviderGateway smsProviderGateway;
   private final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
   private final MutableLiveData<Map<Long, String>> unreadCountsByCategoryId =
       new MutableLiveData<>();
@@ -37,16 +39,29 @@ public class CategoriesViewModel extends AndroidViewModel {
   private final MutableLiveData<String> error = new MutableLiveData<>();
 
   public CategoriesViewModel(@NonNull Application application) {
-    this(application, new CategoryRepositoryImpl(), new SmsRepositoryImpl());
+    this(
+        application,
+        new CategoryRepositoryImpl(),
+        new SmsRepositoryImpl(),
+        new AndroidSmsProviderGateway());
   }
 
   public CategoriesViewModel(
       @NonNull Application application,
       @NonNull CategoryRepository categoryRepository,
       @NonNull SmsRepository smsRepository) {
+    this(application, categoryRepository, smsRepository, new AndroidSmsProviderGateway());
+  }
+
+  public CategoriesViewModel(
+      @NonNull Application application,
+      @NonNull CategoryRepository categoryRepository,
+      @NonNull SmsRepository smsRepository,
+      @NonNull SmsProviderGateway smsProviderGateway) {
     super(application);
     this.categoryRepository = categoryRepository;
     this.smsRepository = smsRepository;
+    this.smsProviderGateway = smsProviderGateway;
   }
 
   public LiveData<List<Category>> getCategories() {
@@ -114,7 +129,7 @@ public class CategoriesViewModel extends AndroidViewModel {
           final long[] watermarkMs = {smsRepository.getInboxWatermark(application)};
           final boolean[] watermarkFrozen = {false};
           final long[] numRowsAdded = {0L};
-          ExternalContentBridge.fetchLatestSmsInBatches(
+          smsProviderGateway.fetchLatestSmsInBatches(
               application,
               batch -> {
                 List<Map<String, String>> trainedBatch =
