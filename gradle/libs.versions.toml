@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
 sonarqubePlugin = "7.6.0.18749"
+spotless = "8.12.0"
 appcompat = "1.8.0"
 material = "1.14.0"
 recyclerview = "1.4.0"
@@ -48,3 +49,4 @@ bcutilJdk18on = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bou
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 sonarqube = { id = "org.sonarqube", version.ref = "sonarqubePlugin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

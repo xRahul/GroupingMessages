@@ -1,5 +1,17 @@
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.spotless)
+    id 'jacoco'
+}
+
+spotless {
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat()
+    }
 }
 
 dependencyLocking {
@@ -78,6 +90,28 @@ android {
             includeAndroidResources = true
         }
     }
+}
+
+def jacocoSourceDirs = files("${projectDir}/src/main/java")
+def jacocoClassDirs = files("${buildDir}/intermediates/javac/debug/compileDebugJavaWithJavac/classes")
+def jacocoExecData = fileTree(dir: "${buildDir}/jacoco", include: 'testDebugUnitTest.exec')
+
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+    reports {
+        xml.required = true
+        html.required = true
+    }
+    sourceDirectories.setFrom(jacocoSourceDirs)
+    classDirectories.setFrom(jacocoClassDirs)
+    executionData.setFrom(jacocoExecData)
+}
+
+tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+    dependsOn 'jacocoTestReport'
+    sourceDirectories.setFrom(jacocoSourceDirs)
+    classDirectories.setFrom(jacocoClassDirs)
+    executionData.setFrom(jacocoExecData)
 }
 
 configurations.configureEach {
