@@ -39,7 +39,7 @@ indexes, triggers, and the pinned Unknown seed are owned by
 and hands rows to the disk executor; provider/content-resolver reads never
 run inside a transaction. The sync watermark advances only to the last
 contiguously succeeded row, looping keyset batches ordered by date and id
-until a short batch, bounded by the per-fetch cap `MAX_SMS_PER_SYNC = 500` (app/src/main/java/in/rahulja/groupingmessages/ExternalContentBridge.java:MAX_SMS_PER_SYNC).
+until a short batch, bounded by the per-fetch cap `MAX_SMS_PER_SYNC = 500` (app/src/main/java/in/rahulja/groupingmessages/data/provider/ExternalContentBridge.java:MAX_SMS_PER_SYNC).
 Null provider ids dedupe via a content-key existence check on
 provider_id, date, address, and body.
 

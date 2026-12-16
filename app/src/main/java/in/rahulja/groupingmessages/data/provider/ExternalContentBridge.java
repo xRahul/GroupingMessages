@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.data.provider;
 
 import android.content.Context;
 import android.database.Cursor;

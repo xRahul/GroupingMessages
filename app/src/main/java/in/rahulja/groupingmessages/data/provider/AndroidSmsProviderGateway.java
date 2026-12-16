@@ -1,7 +1,6 @@
 package in.rahulja.groupingmessages.data.provider;
 
 import android.content.Context;
-import in.rahulja.groupingmessages.ExternalContentBridge;
 import java.util.Map;
 import java.util.Set;
 

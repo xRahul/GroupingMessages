@@ -31,6 +31,7 @@ import com.google.android.material.snackbar.Snackbar;
 import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.data.provider.ExternalContentBridge;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.ui.SmsListArrayAdapter;
 import in.rahulja.groupingmessages.ui.SwipeUtil;

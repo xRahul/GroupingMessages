@@ -14,6 +14,7 @@ import in.rahulja.groupingmessages.data.db.AppDatabase;
 import in.rahulja.groupingmessages.data.db.ConfigDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
+import in.rahulja.groupingmessages.data.provider.ExternalContentBridge;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
