@@ -7,7 +7,6 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import in.rahulja.groupingmessages.R;
-import in.rahulja.groupingmessages.TrainSms;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.provider.AndroidSmsProviderGateway;
 import in.rahulja.groupingmessages.data.provider.SmsProviderGateway;
@@ -16,6 +15,7 @@ import in.rahulja.groupingmessages.data.repository.CategoryRepositoryImpl;
 import in.rahulja.groupingmessages.data.repository.SmsRepository;
 import in.rahulja.groupingmessages.data.repository.SmsRepositoryImpl;
 import in.rahulja.groupingmessages.model.Category;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -133,7 +133,7 @@ public class CategoriesViewModel extends AndroidViewModel {
               application,
               batch -> {
                 List<Map<String, String>> trainedBatch =
-                    TrainSms.getTrainedListOfSms(application, batch, selfTrained);
+                    SmsTrainer.getTrainedListOfSms(application, batch, selfTrained);
                 addSenderTypeToListOfSms(trainedBatch);
                 SmsRepository.InboxStoreResult result =
                     smsRepository.storeTrainedInboxSmsBatch(

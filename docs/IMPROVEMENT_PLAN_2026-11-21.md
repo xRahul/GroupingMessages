@@ -150,7 +150,7 @@ correctness · **P2** material quality · **P3** polish.
 | P-01 | **P2 (accepted)** | Messages are categorized only when the app opens. There is no `BroadcastReceiver`, `Service`, or scheduler. | `MainActivity.java:170`; `CategoriesViewModel.java:64`; no `RECEIVE_SMS` or receiver in `AndroidManifest.xml` | A message received while the app is closed sits uncategorized until the user opens the app. Decision 2026-11-21: keep on-open sync; the README now says so. |
 | P-02 | **P0** | No global search. Search exists only inside an already-open category. | `res/menu/menu_main.xml` has only Settings; `res/menu/menu_sms.xml` has search; `SmsActivity.java:211-245` | Users must guess the category before searching. Highest-value missing utility. |
 | P-03 | **P1** | In-category search filters the full list synchronously on the UI thread on every keystroke; no debounce or stale-result guard. | `SmsActivity.java:130-151`; `SmsFilter.java:17-58` | Jank on large inboxes; worst on slow devices. Desktop benchmark: 10k rows × 20 queries = 65 ms, ~3.25 ms/query; Android + DiffUtil is worse. |
-| P-04 | **P1** | First-pass classification and retraining score the same pair against different IDF corpora, so the same pair can cross the threshold differently. | `TrainSms.java:60` builds a batch over exemplars; `TrainSms.java:221-223` builds a batch over **all** stored SMS | Corrections can propagate inconsistently; “similar” means different things in the two paths. |
+| P-04 | **P1** | First-pass classification and retraining score the same pair against different IDF corpora, so the same pair can cross the threshold differently. | `training/SmsTrainer.java:60` builds a batch over exemplars; `training/SmsTrainer.java:221-223` builds a batch over **all** stored SMS | Corrections can propagate inconsistently; “similar” means different things in the two paths. |
 | P-05 | **P1 (fixed)** | Classification confidence was stored (`similarity_score`, Java constant `KEY_SIM_SCORE`) but invisible; Unknown was a dead end with no suggested category. | Score now exposed by `Sms.fromCursor`, shown in `SmsListItemHolder`, and the Review-unclassified screen suggests a best category | Users can judge auto-categorisation and accept a suggestion in one tap. |
 | P-06 | **P1** | `sender_type` is computed and stored but no rule path reads it; there are no sender rules. | `CategoriesViewModel.addSenderTypeToListOfSms`; the only consumers are the schema and the ingest classifier | Bank/OTP/transaction senders that are obvious from the address still depend on text similarity. Deterministic rules would improve accuracy and explainability. |
 | P-07 | **P1 (fixed)** | Backups were plaintext SQLite only. | `DatabaseBackup.java` now supports an optional AES-256-GCM container via `BackupCrypto`; plaintext import remains for compatibility | Anyone who obtains a plaintext export still gets every stored message and sender address, but users can now set a passphrase. Contact names are resolved at runtime and are not stored in the database. |
@@ -637,7 +637,7 @@ the same pair can score differently.
 3. Add a regression test that scores a fixed pair through both paths and
    asserts equality within a small epsilon.
 
-**Files.** `TrainSms.java`, `classify/SmsCategorizer.java`,
+**Files.** `training/SmsTrainer.java`, `classify/SmsCategorizer.java`,
 `app/src/test/.../CategorizationParityTest.java`.
 
 **Acceptance.**

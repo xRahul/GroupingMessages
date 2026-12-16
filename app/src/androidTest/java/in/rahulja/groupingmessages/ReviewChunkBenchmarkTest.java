@@ -10,6 +10,7 @@ import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -135,8 +136,8 @@ public class ReviewChunkBenchmarkTest {
     List<Sms> queue = reviewQueue();
 
     // Full pass sanity: every queued row is scored by the final chunk.
-    Map<Long, TrainSms.Suggestion> union = new HashMap<>();
-    TrainSms.suggestCategoriesChunked(
+    Map<Long, SmsTrainer.Suggestion> union = new HashMap<>();
+    SmsTrainer.suggestCategoriesChunked(
         context,
         queue,
         25,
@@ -151,7 +152,7 @@ public class ReviewChunkBenchmarkTest {
       for (int rep = 0; rep < REPS; rep++) {
         final long[] firstChunkNanos = {-1L};
         long startNanos = System.nanoTime();
-        TrainSms.suggestCategoriesChunked(
+        SmsTrainer.suggestCategoriesChunked(
             context,
             queue,
             chunkSize,

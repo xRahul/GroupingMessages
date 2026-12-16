@@ -9,6 +9,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.preference.PreferenceManager;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 
 public class SettingsActivity extends AppCompatActivity {
 
@@ -18,7 +19,7 @@ public class SettingsActivity extends AppCompatActivity {
     setContentView(R.layout.activity_settings);
 
     // Migrate before defaults dispatch persists the legacy XML default.
-    TrainSms.migrateLegacyThreshold(PreferenceManager.getDefaultSharedPreferences(this));
+    SmsTrainer.migrateLegacyThreshold(PreferenceManager.getDefaultSharedPreferences(this));
     PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
 
     Toolbar toolbar = findViewById(R.id.toolbar);

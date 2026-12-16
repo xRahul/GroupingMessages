@@ -8,8 +8,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import in.rahulja.groupingmessages.R;
-import in.rahulja.groupingmessages.TrainSms;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -28,7 +28,7 @@ public class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
 
   private Map<String, String> contactNamesByAddress = Collections.emptyMap();
   private Map<Long, String> categoryNamesById = Collections.emptyMap();
-  private Map<Long, TrainSms.Suggestion> suggestionsById = Collections.emptyMap();
+  private Map<Long, SmsTrainer.Suggestion> suggestionsById = Collections.emptyMap();
   private Set<Long> selectedIds = Collections.emptySet();
   private boolean reviewMode;
   private boolean selectionMode;
@@ -43,7 +43,7 @@ public class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
       List<Sms> smsList,
       Map<String, String> contactNamesByAddress,
       Map<Long, String> categoryNamesById,
-      Map<Long, TrainSms.Suggestion> suggestionsById,
+      Map<Long, SmsTrainer.Suggestion> suggestionsById,
       boolean reviewMode) {
 
     // resolved display names live outside the diffed item; when they change,
@@ -108,7 +108,7 @@ public class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
     if (!reviewMode) {
       return null;
     }
-    TrainSms.Suggestion suggestion = suggestionsById.get(sms.getId());
+    SmsTrainer.Suggestion suggestion = suggestionsById.get(sms.getId());
     if (suggestion == null) {
       return context.getString(R.string.review_no_suggestion);
     }

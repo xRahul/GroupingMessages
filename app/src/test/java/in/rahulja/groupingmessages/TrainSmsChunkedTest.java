@@ -9,6 +9,7 @@ import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -90,9 +91,9 @@ public class TrainSmsChunkedTest {
     List<Integer> chunkSizes = new ArrayList<>();
     List<Boolean> lastFlags = new ArrayList<>();
     List<Integer> cumulativeAtCallback = new ArrayList<>();
-    Map<Long, TrainSms.Suggestion> union = new LinkedHashMap<>();
+    Map<Long, SmsTrainer.Suggestion> union = new LinkedHashMap<>();
 
-    TrainSms.suggestCategoriesChunked(
+    SmsTrainer.suggestCategoriesChunked(
         ctx,
         reviewQueue(5),
         2,
@@ -110,7 +111,7 @@ public class TrainSmsChunkedTest {
     // remainder is delivered by later callbacks, never pre-accumulated.
     assertEquals(Integer.valueOf(2), cumulativeAtCallback.get(0));
     assertEquals(5, union.size());
-    for (TrainSms.Suggestion suggestion : union.values()) {
+    for (SmsTrainer.Suggestion suggestion : union.values()) {
       assertEquals(CATEGORY_ID, suggestion.categoryId);
       assertTrue(suggestion.score > 0.0);
     }
@@ -118,9 +119,9 @@ public class TrainSmsChunkedTest {
 
   @Test
   public void chunkedSuggestUnionMatchesUnchunkedSuggest() {
-    Map<Long, TrainSms.Suggestion> unchunked = TrainSms.suggestCategories(ctx, reviewQueue(5));
-    Map<Long, TrainSms.Suggestion> union = new LinkedHashMap<>();
-    TrainSms.suggestCategoriesChunked(
+    Map<Long, SmsTrainer.Suggestion> unchunked = SmsTrainer.suggestCategories(ctx, reviewQueue(5));
+    Map<Long, SmsTrainer.Suggestion> union = new LinkedHashMap<>();
+    SmsTrainer.suggestCategoriesChunked(
         ctx,
         reviewQueue(5),
         2,
@@ -139,7 +140,7 @@ public class TrainSmsChunkedTest {
   @Test
   public void chunkedSuggestStopsWhenListenerReturnsFalse() {
     List<Integer> callbacks = new ArrayList<>();
-    TrainSms.suggestCategoriesChunked(
+    SmsTrainer.suggestCategoriesChunked(
         ctx,
         reviewQueue(5),
         2,
@@ -154,7 +155,7 @@ public class TrainSmsChunkedTest {
   public void chunkedSuggestEmptyQueueDeliversSingleEmptyLastChunk() {
     List<Integer> chunkSizes = new ArrayList<>();
     List<Boolean> lastFlags = new ArrayList<>();
-    TrainSms.suggestCategoriesChunked(
+    SmsTrainer.suggestCategoriesChunked(
         ctx,
         Collections.emptyList(),
         2,

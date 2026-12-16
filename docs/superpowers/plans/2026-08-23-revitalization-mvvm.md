@@ -91,7 +91,7 @@ public class SchemaTest {
 ### Task 4: TrainSms determinism fixes (metric selection + stopwords dedupe)
 
 **Files:**
-- Modify: `app/src/main/java/in/rahulja/groupingmessages/TrainSms.java`
+- Modify: `app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java`
 - Modify: `app/src/main/res/values/arrays.xml` (stopwords array)
 - Test: `app/src/test/java/in/rahulja/groupingmessages/TrainSmsTest.java` (new)
 
@@ -427,7 +427,7 @@ public final class CharTrigramProfile {
 > Executes immediately after Task 19. Depends on Task 7 DAOs (exemplar corpus loading) and Task 10 VM structure.
 
 **Files:**
-- Modify: `app/src/main/java/in/rahulja/groupingmessages/TrainSms.java` (scoring internals only)
+- Modify: `app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java` (scoring internals only)
 - Modify: `app/src/main/res/values/arrays.xml` (SimilarityAlgorithms + SimilarityAlgorithmsAlias)
 - Modify: SettingsFragment preference handling only where algorithm pref is consumed
 - Delete reflection usage in: `app/src/test/java/in/rahulja/groupingmessages/PerformanceBenchmarkTest.java`

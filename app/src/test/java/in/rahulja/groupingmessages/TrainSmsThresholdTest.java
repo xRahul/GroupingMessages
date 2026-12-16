@@ -14,6 +14,7 @@ import in.rahulja.groupingmessages.data.db.AppDatabase;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -39,7 +40,7 @@ public class TrainSmsThresholdTest {
   private SharedPreferences prefs;
 
   private static String keyForMode(String mode) {
-    return TrainSms.thresholdKeyForMode(mode);
+    return SmsTrainer.thresholdKeyForMode(mode);
   }
 
   @Before
@@ -61,7 +62,7 @@ public class TrainSmsThresholdTest {
     prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
     SharedPreferences.Editor editor = prefs.edit();
     editor.remove("key_similarity_algorithm");
-    editor.remove(TrainSms.LEGACY_THRESHOLD_KEY);
+    editor.remove(SmsTrainer.LEGACY_THRESHOLD_KEY);
     for (String mode :
         new String[] {
           SmsCategorizer.MODE_BALANCED, SmsCategorizer.MODE_WORDS_ONLY,
@@ -99,7 +100,7 @@ public class TrainSmsThresholdTest {
   }
 
   private String trainedCategoryOf(String body) {
-    return TrainSms.getTrainedListOfSms(
+    return SmsTrainer.getTrainedListOfSms(
             ctx, Collections.singletonList(smsMap(9000L, body, 1L)), SmsDao.getSelfTrained(ctx))
         .get(0)
         .get(DatabaseContract.Sms.KEY_CATEGORY_ID);
@@ -138,7 +139,7 @@ public class TrainSmsThresholdTest {
     prefs.edit().putInt(keyForMode(SmsCategorizer.MODE_BALANCED), 0).commit();
     assertEquals(
         SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN),
-        TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
+        SmsTrainer.thresholdPercentForMode(prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
     // Unrelated text scores above 0 but below the legacy default, so it is
     // assigned only if the balanced stored value leaks into legacy mode.
     assertEquals("1", trainedCategoryOf(UNRELATED));
@@ -146,7 +147,7 @@ public class TrainSmsThresholdTest {
 
   @Test
   public void legacySingleValueMigratesToLegacyModeKeyOnly() {
-    prefs.edit().putInt(TrainSms.LEGACY_THRESHOLD_KEY, 101).commit();
+    prefs.edit().putInt(SmsTrainer.LEGACY_THRESHOLD_KEY, 101).commit();
 
     setAlgorithm(SmsCategorizer.MODE_BALANCED);
     assertEquals("2", trainedCategoryOf(EXEMPLAR));
@@ -156,7 +157,7 @@ public class TrainSmsThresholdTest {
     setAlgorithm(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
     assertEquals("1", trainedCategoryOf(EXEMPLAR));
     assertEquals(101, prefs.getInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
-    assertFalse(prefs.contains(TrainSms.LEGACY_THRESHOLD_KEY));
+    assertFalse(prefs.contains(SmsTrainer.LEGACY_THRESHOLD_KEY));
   }
 
   // Settings-first upgrade order: SettingsActivity dispatches XML defaults
@@ -165,11 +166,11 @@ public class TrainSmsThresholdTest {
   // survive that dispatch instead of being orphaned under a persisted 80.
   @Test
   public void settingsFirstDefaultsDispatchDoesNotOrphanLegacyValue() {
-    prefs.edit().putInt(TrainSms.LEGACY_THRESHOLD_KEY, 37).commit();
+    prefs.edit().putInt(SmsTrainer.LEGACY_THRESHOLD_KEY, 37).commit();
 
     // Entry invoked as Settings does (SettingsActivity before
     // setDefaultValues, SettingsFragment before inflating preferences).
-    TrainSms.migrateLegacyThreshold(prefs);
+    SmsTrainer.migrateLegacyThreshold(prefs);
     PreferenceManager.setDefaultValues(ctx, R.xml.preferences, false);
     ActivityController<FragmentActivity> controller =
         Robolectric.buildActivity(FragmentActivity.class).create();
@@ -181,24 +182,24 @@ public class TrainSmsThresholdTest {
         .commitNow();
 
     assertEquals(
-        37, TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
+        37, SmsTrainer.thresholdPercentForMode(prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
     assertEquals(37, prefs.getInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
     assertEquals(
         SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_BALANCED),
-        TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_BALANCED));
+        SmsTrainer.thresholdPercentForMode(prefs, SmsCategorizer.MODE_BALANCED));
   }
 
   @Test
   public void settingsActivityMigratesLegacyValueBeforeDefaultsDispatch() {
-    prefs.edit().putInt(TrainSms.LEGACY_THRESHOLD_KEY, 37).commit();
+    prefs.edit().putInt(SmsTrainer.LEGACY_THRESHOLD_KEY, 37).commit();
 
     Robolectric.buildActivity(SettingsActivity.class).create().start().resume();
     shadowOf(Looper.getMainLooper()).idle();
 
     assertEquals(37, prefs.getInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
-    assertFalse(prefs.contains(TrainSms.LEGACY_THRESHOLD_KEY));
+    assertFalse(prefs.contains(SmsTrainer.LEGACY_THRESHOLD_KEY));
     assertEquals(
         SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_BALANCED),
-        TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_BALANCED));
+        SmsTrainer.thresholdPercentForMode(prefs, SmsCategorizer.MODE_BALANCED));
   }
 }

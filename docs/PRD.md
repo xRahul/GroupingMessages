@@ -59,14 +59,14 @@ model: the activity returns the chosen category
 (app/src/main/java/in/rahulja/groupingmessages/ChangeCategoryActivity.java:returnResult),
 `SmsActivity` applies it through the training path, the message becomes
 an exemplar and similar stored messages follow the correction
-(app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:retrainExistingSms).
+(app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java:retrainExistingSms).
 
 ### F6 Review unclassified
 
 `SmsActivity` offers a review queue of unclassified messages with a
 suggested category. Scoring renders in bounded chunks so the first chunk
 appears while the rest still scores
-(`TrainSms.java:suggestCategoriesChunked`, consumed in `SmsActivity`).
+(`training/SmsTrainer.java:suggestCategoriesChunked`, consumed in `SmsActivity`).
 
 ### F7 Delete and undo
 

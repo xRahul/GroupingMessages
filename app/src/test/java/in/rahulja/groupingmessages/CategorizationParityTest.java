@@ -12,6 +12,7 @@ import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,9 +27,10 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * Behavioral contract harness for the categorization pipeline behind TrainSms.getTrainedListOfSms.
- * Fixed corpus of 6 exemplars across 2 categories, fixed probe set. Golden assignments are updated
- * ONLY in the dedicated parity-evaluation step with an old-vs-new justification per probe.
+ * Behavioral contract harness for the categorization pipeline behind
+ * SmsTrainer.getTrainedListOfSms. Fixed corpus of 6 exemplars across 2 categories, fixed probe set.
+ * Golden assignments are updated ONLY in the dedicated parity-evaluation step with an old-vs-new
+ * justification per probe.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -139,7 +141,7 @@ public class CategorizationParityTest {
                 0L,
                 0.0f));
 
-    Map<Long, TrainSms.Suggestion> suggestions = TrainSms.suggestCategories(ctx, unknown);
+    Map<Long, SmsTrainer.Suggestion> suggestions = SmsTrainer.suggestCategories(ctx, unknown);
 
     assertEquals(CATEGORY_BANK_ID, suggestions.get(9001L).categoryId);
     assertEquals(CATEGORY_PROMO_ID, suggestions.get(9002L).categoryId);
@@ -159,8 +161,8 @@ public class CategorizationParityTest {
   private void setThresholdPref(Integer percent) {
     SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
     String mode = SmsCategorizer.resolveMode(prefs.getString("key_similarity_algorithm", null));
-    String key = TrainSms.thresholdKeyForMode(mode);
-    SharedPreferences.Editor editor = prefs.edit().remove(TrainSms.LEGACY_THRESHOLD_KEY);
+    String key = SmsTrainer.thresholdKeyForMode(mode);
+    SharedPreferences.Editor editor = prefs.edit().remove(SmsTrainer.LEGACY_THRESHOLD_KEY);
     if (percent == null) {
       editor.remove(key);
     } else {
@@ -192,7 +194,7 @@ public class CategorizationParityTest {
       probes.add(m);
     }
     List<Map<String, String>> trained =
-        TrainSms.getTrainedListOfSms(ctx, probes, SmsDao.getSelfTrained(ctx));
+        SmsTrainer.getTrainedListOfSms(ctx, probes, SmsDao.getSelfTrained(ctx));
 
     Map<String, String> assigned = new LinkedHashMap<>();
     for (Map<String, String> trainedRow : trained) {
@@ -322,7 +324,7 @@ public class CategorizationParityTest {
     exemplar.put(DatabaseContract.Sms.KEY_SIMILAR_TO, exemplar.get(DatabaseContract.Sms._ID));
     exemplar.put(DatabaseContract.Sms.KEY_SIM_SCORE, "1.0");
 
-    List<Map<String, String>> retrained = TrainSms.retrainExistingSms(ctx, exemplar);
+    List<Map<String, String>> retrained = SmsTrainer.retrainExistingSms(ctx, exemplar);
 
     boolean candidateUpgraded = false;
     for (Map<String, String> row : retrained) {
@@ -421,7 +423,7 @@ public class CategorizationParityTest {
     m.put(DatabaseContract.Sms.KEY_CATEGORY_ID, "1");
     probes.add(m);
     List<Map<String, String>> trained =
-        TrainSms.getTrainedListOfSms(ctx, probes, SmsDao.getSelfTrained(ctx));
+        SmsTrainer.getTrainedListOfSms(ctx, probes, SmsDao.getSelfTrained(ctx));
     Map<String, String> assigned = new LinkedHashMap<>();
     for (Map<String, String> trainedRow : trained) {
       assigned.put(

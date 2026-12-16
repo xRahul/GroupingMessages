@@ -15,6 +15,7 @@ import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.DatabaseHelper;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.SmsListViewModel;
 import java.lang.reflect.Field;
@@ -126,10 +127,11 @@ public class SmsActivitySuggestionGenerationTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static Map<Long, TrainSms.Suggestion> suggestionsOf(SmsActivity target) throws Exception {
+  private static Map<Long, SmsTrainer.Suggestion> suggestionsOf(SmsActivity target)
+      throws Exception {
     Field field = SmsActivity.class.getDeclaredField("suggestions");
     field.setAccessible(true);
-    return (Map<Long, TrainSms.Suggestion>) field.get(target);
+    return (Map<Long, SmsTrainer.Suggestion>) field.get(target);
   }
 
   @SuppressWarnings("unchecked")
@@ -151,7 +153,7 @@ public class SmsActivitySuggestionGenerationTest {
     loadGeneration.setInt(activity, 0);
     Field suggestionsField = SmsActivity.class.getDeclaredField("suggestions");
     suggestionsField.setAccessible(true);
-    suggestionsField.set(activity, new LinkedHashMap<Long, TrainSms.Suggestion>());
+    suggestionsField.set(activity, new LinkedHashMap<Long, SmsTrainer.Suggestion>());
     Field loadedField = SmsActivity.class.getDeclaredField("allLoadedSms");
     loadedField.setAccessible(true);
     loadedField.set(activity, new ArrayList<Sms>());
@@ -195,7 +197,7 @@ public class SmsActivitySuggestionGenerationTest {
       // main-thread runnable ahead of the current generation's apply.
       shadowOf(Looper.getMainLooper()).runOneTask();
 
-      Map<Long, TrainSms.Suggestion> applied = suggestionsOf(activity);
+      Map<Long, SmsTrainer.Suggestion> applied = suggestionsOf(activity);
       Set<Long> expectedIds = new LinkedHashSet<>();
       for (Sms sms : currentGeneration) {
         expectedIds.add(sms.getId());
@@ -205,7 +207,7 @@ public class SmsActivitySuggestionGenerationTest {
       for (Sms sms : staleGeneration) {
         assertNull("stale suggestion applied for id " + sms.getId(), applied.get(sms.getId()));
       }
-      for (TrainSms.Suggestion suggestion : applied.values()) {
+      for (SmsTrainer.Suggestion suggestion : applied.values()) {
         assertEquals(CATEGORY_ID, suggestion.categoryId);
         assertTrue(suggestion.score > 0.0);
       }

@@ -1,10 +1,11 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.training;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.util.Log;
 import androidx.preference.PreferenceManager;
+import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.classify.SmsCategorizer;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
@@ -22,11 +23,11 @@ import java.util.Map;
 import java.util.Set;
 
 @SuppressWarnings("WeakerAccess")
-public class TrainSms {
+public class SmsTrainer {
 
   private static final String CLEAN_SMS = DatabaseContract.Sms.KEY_CLEANED_SMS;
   private static final String ALGORITHM_KEY = "key_similarity_algorithm";
-  static final String LEGACY_THRESHOLD_KEY = "key_similarity_score";
+  public static final String LEGACY_THRESHOLD_KEY = "key_similarity_score";
   private static final Set<String> DEFAULT_STOP_WORDS =
       new HashSet<>(
           Arrays.asList(
@@ -229,7 +230,7 @@ public class TrainSms {
 
   private static volatile Set<String> cachedStopWords = null;
 
-  private TrainSms() {
+  private SmsTrainer() {
     // empty constructor
   }
 
@@ -254,13 +255,13 @@ public class TrainSms {
     } catch (Resources.NotFoundException e) {
       // Resource not found, use defaults
     } catch (IOException e) {
-      Log.w("GM/TrainSms", "Failed to load stopwords resource", e);
+      Log.w("GM/SmsTrainer", "Failed to load stopwords resource", e);
     }
     cachedStopWords = words;
     return words;
   }
 
-  static String thresholdKeyForMode(String mode) {
+  public static String thresholdKeyForMode(String mode) {
     return LEGACY_THRESHOLD_KEY + "_" + mode;
   }
 
@@ -269,7 +270,7 @@ public class TrainSms {
   // only and is then removed. Settings runs this before XML defaults are
   // dispatched (they would otherwise persist the legacy default and orphan
   // the single value); the lazy legacy read below keeps it as backup.
-  static void migrateLegacyThreshold(SharedPreferences prefs) {
+  public static void migrateLegacyThreshold(SharedPreferences prefs) {
     String legacyKey = thresholdKeyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
     if (!prefs.contains(legacyKey) && prefs.contains(LEGACY_THRESHOLD_KEY)) {
       int legacyValue =
@@ -280,7 +281,7 @@ public class TrainSms {
     }
   }
 
-  static int thresholdPercentForMode(SharedPreferences prefs, String mode) {
+  public static int thresholdPercentForMode(SharedPreferences prefs, String mode) {
     if (SmsCategorizer.MODE_LEGACY_LEVENSHTEIN.equals(mode)) {
       migrateLegacyThreshold(prefs);
     }
@@ -292,7 +293,7 @@ public class TrainSms {
     public final long categoryId;
     public final double score;
 
-    Suggestion(long categoryId, double score) {
+    public Suggestion(long categoryId, double score) {
       this.categoryId = categoryId;
       this.score = score;
     }
@@ -398,18 +399,18 @@ public class TrainSms {
     SmsCategorizer.Batch batch =
         SmsCategorizer.Batch.build(exemplarTexts, new ArrayList<>(stopWords), mode);
 
-    for (Map<String, String> toTrainSmsMap : cleanedSmsListToTrain) {
+    for (Map<String, String> toSmsTrainerMap : cleanedSmsListToTrain) {
 
-      toTrainSmsMap.put(DatabaseContract.Sms.KEY_SIM_SCORE, String.valueOf(0.0));
-      toTrainSmsMap.put(DatabaseContract.Sms.KEY_CATEGORY_ID, String.valueOf(1));
-      toTrainSmsMap.put(DatabaseContract.Sms.KEY_VISIBILITY, String.valueOf(1));
-      toTrainSmsMap.put(DatabaseContract.Sms.KEY_SIMILAR_TO, String.valueOf(0));
-      toTrainSmsMap.put(DatabaseContract.Sms.KEY_SENDER_TYPE, String.valueOf(-1));
+      toSmsTrainerMap.put(DatabaseContract.Sms.KEY_SIM_SCORE, String.valueOf(0.0));
+      toSmsTrainerMap.put(DatabaseContract.Sms.KEY_CATEGORY_ID, String.valueOf(1));
+      toSmsTrainerMap.put(DatabaseContract.Sms.KEY_VISIBILITY, String.valueOf(1));
+      toSmsTrainerMap.put(DatabaseContract.Sms.KEY_SIMILAR_TO, String.valueOf(0));
+      toSmsTrainerMap.put(DatabaseContract.Sms.KEY_SENDER_TYPE, String.valueOf(-1));
 
       // tie-break: first exemplar in pipeline order wins equal scores
       int bestExemplarIndex = -1;
       double highestSimScore = -1.0;
-      double[] scores = batch.scores(toTrainSmsMap.get(CLEAN_SMS));
+      double[] scores = batch.scores(toSmsTrainerMap.get(CLEAN_SMS));
       for (int i = 0; i < scores.length; i++) {
         double tempSimScore = scores[i];
         if (tempSimScore >= limitSimScore && tempSimScore > highestSimScore) {
@@ -420,7 +421,7 @@ public class TrainSms {
                   String.valueOf(tempSimScore),
                   String.valueOf(limitSimScore),
                   String.valueOf(highestSimScore),
-                  toTrainSmsMap.get(DatabaseContract.Sms.KEY_DATE),
+                  toSmsTrainerMap.get(DatabaseContract.Sms.KEY_DATE),
                   cleanedSmsListToTrainAgainst.get(i).get(DatabaseContract.Sms._ID)));
           bestExemplarIndex = i;
           highestSimScore = tempSimScore;
@@ -429,15 +430,15 @@ public class TrainSms {
 
       if (bestExemplarIndex != -1) {
         Map<String, String> exemplarMap = cleanedSmsListToTrainAgainst.get(bestExemplarIndex);
-        toTrainSmsMap.put(DatabaseContract.Sms.KEY_SIM_SCORE, String.valueOf(highestSimScore));
-        toTrainSmsMap.put(
+        toSmsTrainerMap.put(DatabaseContract.Sms.KEY_SIM_SCORE, String.valueOf(highestSimScore));
+        toSmsTrainerMap.put(
             DatabaseContract.Sms.KEY_CATEGORY_ID,
             exemplarMap.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
-        toTrainSmsMap.put(
+        toSmsTrainerMap.put(
             DatabaseContract.Sms.KEY_SIMILAR_TO, exemplarMap.get(DatabaseContract.Sms._ID));
       }
 
-      trainedLatestSmsList.add(toTrainSmsMap);
+      trainedLatestSmsList.add(toSmsTrainerMap);
     }
 
     Log.i("GM/getTrainedListOfSms", "Trained Latest SMS count: " + trainedLatestSmsList.size());
@@ -549,26 +550,26 @@ public class TrainSms {
 
     for (int i = 0; i < cleanedAllSms.size(); i++) {
 
-      Map<String, String> toTrainSmsMap = cleanedAllSms.get(i);
-      if (String.valueOf(toTrainSmsMap.get(DatabaseContract.Sms._ID))
+      Map<String, String> toSmsTrainerMap = cleanedAllSms.get(i);
+      if (String.valueOf(toSmsTrainerMap.get(DatabaseContract.Sms._ID))
           .equals(String.valueOf(cleanedTrainedSms.get(DatabaseContract.Sms._ID)))) {
         // a message must not become its own exemplar
         continue;
       }
 
       double highestSimScore =
-          Double.parseDouble(toTrainSmsMap.get(DatabaseContract.Sms.KEY_SIM_SCORE));
+          Double.parseDouble(toSmsTrainerMap.get(DatabaseContract.Sms.KEY_SIM_SCORE));
 
       double tempSimScore = scores[i];
 
       if (tempSimScore >= limitSimScore && tempSimScore >= highestSimScore) {
-        toTrainSmsMap.put(DatabaseContract.Sms.KEY_SIM_SCORE, String.valueOf(tempSimScore));
-        toTrainSmsMap.put(
+        toSmsTrainerMap.put(DatabaseContract.Sms.KEY_SIM_SCORE, String.valueOf(tempSimScore));
+        toSmsTrainerMap.put(
             DatabaseContract.Sms.KEY_CATEGORY_ID,
             cleanedTrainedSms.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
-        toTrainSmsMap.put(
+        toSmsTrainerMap.put(
             DatabaseContract.Sms.KEY_SIMILAR_TO, cleanedTrainedSms.get(DatabaseContract.Sms._ID));
-        reTrainedSmsList.add(toTrainSmsMap);
+        reTrainedSmsList.add(toSmsTrainerMap);
       }
     }
 

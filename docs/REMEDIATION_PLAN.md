@@ -369,7 +369,7 @@ the disk executor; no direct DAO call remains in an `onClick`.
 | C-05 | Guard missing/invalid `category_id` | `SmsActivity.java` | launch-without-extra test |
 | C-06 | `getIntrinsicHeight()` in swipe drawing | `ui/SwipeUtil.java` | visual check |
 | C-07 | Clear pending removal callbacks on detach | `ui/SmsListArrayAdapter.java` | unit test with a fake handler |
-| C-08 | Exclude the trained row from its own retrain candidates; deterministic tie-break | `TrainSms.java` | new `CategorizationParityTest` case |
+| C-08 | Exclude the trained row from its own retrain candidates; deterministic tie-break | `training/SmsTrainer.java` | new `CategorizationParityTest` case |
 | C-09 | `boolean` returns; delete unused methods | `CategoryDao`, `SmsListViewModel`, `DatabaseHelper` | compile + Error Prone |
 | C-10 | Remove 29 unused resources | `res/` | lint `UnusedResources` = 0 |
 | C-11 | Extract settings strings; fix "Apllication" | `SettingsFragment`, `preferences.xml`, `strings.xml` | lint `HardcodedText` |

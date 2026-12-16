@@ -64,12 +64,12 @@ in preferences
 The bare `key_similarity_score` is **migration-only** (the legacy single
 threshold, read and removed by `TrainSms.migrateLegacyThreshold`); it is
 not an `android:key` in preferences
-(app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:LEGACY_THRESHOLD_KEY).
+(app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java:LEGACY_THRESHOLD_KEY).
 A legacy single stored threshold migrates to the legacy-mode key only
 before defaults dispatch. Review scoring is chunked: at most the chunk
 size is scored per listener call, and the first chunk renders before the
 remainder scores
-(app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:suggestCategoriesChunked).
+(app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java:suggestCategoriesChunked).
 
 ## TD5 Backup and restore
 
@@ -238,7 +238,7 @@ counts below are re-derived by formula on the final tree, not copied.
   (app/src/main/java/in/rahulja/groupingmessages/vm/SettingsViewModel.java:HTTP_ERROR);
   previously declared and handled but never returned.
 - API 24 pin: see TD8 (`.github/workflows/instrumented.yml:api-level`).
-- Settings keys (13 keys by formula distinct `key_*` tokens under `app/src/main` (app/src/main/res/xml/preferences.xml:key_check_updates); 12 are `android:key`ed in preferences, and the bare `key_similarity_score` is migration-only, not `android:key`ed (app/src/main/java/in/rahulja/groupingmessages/TrainSms.java:LEGACY_THRESHOLD_KEY)):
+- Settings keys (13 keys by formula distinct `key_*` tokens under `app/src/main` (app/src/main/res/xml/preferences.xml:key_check_updates); 12 are `android:key`ed in preferences, and the bare `key_similarity_score` is migration-only, not `android:key`ed (app/src/main/java/in/rahulja/groupingmessages/training/SmsTrainer.java:LEGACY_THRESHOLD_KEY)):
   `key_version`, `key_developer`, `key_reset_model`,
   `key_reset_model_delete_cat`, `key_export_db`, `key_import_db`,
   `key_check_updates`, `key_similarity_algorithm`, `key_similarity_score`,

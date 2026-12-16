@@ -22,6 +22,7 @@ import in.rahulja.groupingmessages.data.backup.BackupRepository;
 import in.rahulja.groupingmessages.data.backup.DatabaseBackup;
 import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.SmsDao;
+import in.rahulja.groupingmessages.training.SmsTrainer;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.SettingsViewModel;
 import java.io.InputStream;
@@ -54,7 +55,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     registerBackupLaunchers();
     // Migrate before SeekBar defaults dispatch persists the legacy default.
-    TrainSms.migrateLegacyThreshold(
+    SmsTrainer.migrateLegacyThreshold(
         PreferenceManager.getDefaultSharedPreferences(requireContext()));
     setPreferencesFromResource(R.xml.preferences, rootKey);
     initPreferenceView();
