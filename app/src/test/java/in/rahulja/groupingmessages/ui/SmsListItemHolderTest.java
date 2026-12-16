@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.model.Sms;
 import org.junit.Before;
 import org.junit.Test;

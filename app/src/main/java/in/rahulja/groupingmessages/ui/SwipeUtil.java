@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
+import in.rahulja.groupingmessages.R;
 
 @SuppressWarnings("WeakerAccess")
 public abstract class SwipeUtil extends ItemTouchHelper.SimpleCallback {
@@ -23,7 +24,7 @@ public abstract class SwipeUtil extends ItemTouchHelper.SimpleCallback {
   private int leftColorCode;
   private String leftSwipeLabel;
 
-  SwipeUtil(int dragDirs, int swipeDirs, Context context) {
+  public SwipeUtil(int dragDirs, int swipeDirs, Context context) {
     super(dragDirs, swipeDirs);
     this.context = context;
   }

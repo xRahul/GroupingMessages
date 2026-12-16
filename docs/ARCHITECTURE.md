@@ -8,7 +8,7 @@ version-free.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│ UI: Activities + ListAdapter/DiffUtil                               │
+│ UI: Activities + ListAdapter/DiffUtil (ui/)                         │
 │     MainActivity, SmsActivity, ChangeCategoryActivity,              │
 │     SettingsActivity (+ SettingsFragment, fragments, adapters)      │
 ├─────────────────────────────────────────────────────────────────────┤
@@ -35,8 +35,10 @@ version-free.
   `DatabaseHelper` `SQLiteOpenHelper`. `DatabaseBackup` handles export/import.
 - **vm/** — `AndroidViewModel`s exposing `MutableLiveData`; they push disk work onto
   `AppExecutors.disk()` and post results back with `AppExecutors.main()`.
+- **ui/** — non-entry UI: adapters and holders, `DiffUtil` callbacks
+  (`CategoryDiffCallback`, `SmsDiffCallback`), `SwipeUtil`, `AddCategoryFragment`.
 - **Activities** — observe `LiveData` and render lists with `ListAdapter` +
-  `DiffUtil` callbacks (`CategoryDiffCallback`, `SmsDiffCallback`). No business logic.
+  `DiffUtil` callbacks. No business logic.
 - **classify/** — pure-Java categorization engine, no Android dependencies
   (unit-testable without Robolectric).
 

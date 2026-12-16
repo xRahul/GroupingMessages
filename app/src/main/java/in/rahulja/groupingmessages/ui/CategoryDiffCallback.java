@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;

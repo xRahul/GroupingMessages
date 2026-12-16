@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import android.content.Context;
 import android.content.DialogInterface;
@@ -16,6 +16,9 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.ColorUtils;
 import androidx.fragment.app.DialogFragment;
 import androidx.recyclerview.widget.RecyclerView;
+import in.rahulja.groupingmessages.MainActivity;
+import in.rahulja.groupingmessages.R;
+import in.rahulja.groupingmessages.SmsActivity;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Category;

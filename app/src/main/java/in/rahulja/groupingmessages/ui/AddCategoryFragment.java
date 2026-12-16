@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import android.app.Dialog;
 import android.content.Context;
@@ -9,6 +9,7 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
+import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 
 /** A simple {@link DialogFragment} subclass. */

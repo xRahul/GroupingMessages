@@ -1,4 +1,4 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -7,6 +7,8 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
+import in.rahulja.groupingmessages.R;
+import in.rahulja.groupingmessages.TrainSms;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.Collections;
 import java.util.HashSet;
@@ -15,9 +17,9 @@ import java.util.Map;
 import java.util.Set;
 
 @SuppressWarnings("WeakerAccess")
-class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
+public class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
 
-  interface OnSmsRemovedListener {
+  public interface OnSmsRemovedListener {
     void onSmsRemoved(Sms sms);
   }
 
@@ -31,13 +33,13 @@ class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
   private boolean reviewMode;
   private boolean selectionMode;
 
-  SmsListArrayAdapter(Context context, OnSmsRemovedListener listener) {
+  public SmsListArrayAdapter(Context context, OnSmsRemovedListener listener) {
     super(new SmsDiffCallback());
     this.context = context;
     this.onSmsRemovedListener = listener;
   }
 
-  void submitSms(
+  public void submitSms(
       List<Sms> smsList,
       Map<String, String> contactNamesByAddress,
       Map<Long, String> categoryNamesById,
@@ -90,13 +92,13 @@ class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
         selectedIds.contains(data.getId()));
   }
 
-  void setSelection(Set<Long> ids) {
+  public void setSelection(Set<Long> ids) {
     selectedIds = ids == null ? Collections.emptySet() : new HashSet<>(ids);
     selectionMode = !selectedIds.isEmpty();
     notifyItemRangeChanged(0, getItemCount());
   }
 
-  void clearSelection() {
+  public void clearSelection() {
     selectedIds = Collections.emptySet();
     selectionMode = false;
     notifyItemRangeChanged(0, getItemCount());
@@ -124,7 +126,7 @@ class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
   }
 
   /** The single swipe-position guard shared by onSwiped and pendingRemoval. */
-  static boolean isValidPosition(int position, int itemCount) {
+  public static boolean isValidPosition(int position, int itemCount) {
     return position != RecyclerView.NO_POSITION && position >= 0 && position < itemCount;
   }
 

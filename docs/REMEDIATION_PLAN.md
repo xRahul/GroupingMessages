@@ -364,11 +364,11 @@ the disk executor; no direct DAO call remains in an `onClick`.
 |---|---|---|---|
 | C-01 | `Locale.ROOT` in `SmsFilter` | `SmsFilter.java` | Turkish-locale test |
 | C-02 | Debounce search (250 ms) and filter on the disk executor | `SmsActivity.java` | 10k-row timing smoke; no main-thread filter |
-| C-03 | Guard null dialog args and default to CREATE | `AddCategoryFragment.java`, `MainActivity.java` | Robolectric null-args test |
-| C-04 | Pass the category row ID, not the TextView text | `ChangeCategoryActivity.java`, `SmsListItemHolder.java` | result-intent test |
+| C-03 | Guard null dialog args and default to CREATE | `ui/AddCategoryFragment.java`, `MainActivity.java` | Robolectric null-args test |
+| C-04 | Pass the category row ID, not the TextView text | `ChangeCategoryActivity.java`, `ui/SmsListItemHolder.java` | result-intent test |
 | C-05 | Guard missing/invalid `category_id` | `SmsActivity.java` | launch-without-extra test |
-| C-06 | `getIntrinsicHeight()` in swipe drawing | `SwipeUtil.java` | visual check |
-| C-07 | Clear pending removal callbacks on detach | `SmsListArrayAdapter.java` | unit test with a fake handler |
+| C-06 | `getIntrinsicHeight()` in swipe drawing | `ui/SwipeUtil.java` | visual check |
+| C-07 | Clear pending removal callbacks on detach | `ui/SmsListArrayAdapter.java` | unit test with a fake handler |
 | C-08 | Exclude the trained row from its own retrain candidates; deterministic tie-break | `TrainSms.java` | new `CategorizationParityTest` case |
 | C-09 | `boolean` returns; delete unused methods | `CategoryDao`, `SmsListViewModel`, `DatabaseHelper` | compile + Error Prone |
 | C-10 | Remove 29 unused resources | `res/` | lint `UnusedResources` = 0 |

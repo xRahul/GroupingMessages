@@ -32,6 +32,8 @@ import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.data.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
+import in.rahulja.groupingmessages.ui.SmsListArrayAdapter;
+import in.rahulja.groupingmessages.ui.SwipeUtil;
 import in.rahulja.groupingmessages.util.SmsFilter;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.SmsListViewModel;
@@ -391,7 +393,7 @@ public class SmsActivity extends AppCompatActivity {
   }
 
   /** Records the last touched/focused row for the overflow Delete target. */
-  void noteRowTouched(int position) {
+  public void noteRowTouched(int position) {
     if (position != RecyclerView.NO_POSITION) {
       focusedRowPosition = position;
     }
@@ -430,7 +432,7 @@ public class SmsActivity extends AppCompatActivity {
   }
 
   /** Long-press row menu: Delete/Undo via the M5 path, Select keeps batch mode. */
-  PopupMenu showSmsRowMenu(Sms sms, View anchor) {
+  public PopupMenu showSmsRowMenu(Sms sms, View anchor) {
     PopupMenu popup = new PopupMenu(this, anchor);
     popup.inflate(R.menu.menu_sms_row);
     MenuItem undoItem = popup.getMenu().findItem(R.id.action_row_sms_undo_delete);

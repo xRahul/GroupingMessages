@@ -1,25 +1,26 @@
-package in.rahulja.groupingmessages;
+package in.rahulja.groupingmessages.ui;
 
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.ListAdapter;
+import in.rahulja.groupingmessages.R;
 import in.rahulja.groupingmessages.model.Category;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-class CategoryListArrayAdapter extends ListAdapter<Category, CategoryListItemHolder> {
+public class CategoryListArrayAdapter extends ListAdapter<Category, CategoryListItemHolder> {
 
   private Map<Long, String> unreadCountsByCategoryId = Collections.emptyMap();
   private Map<Long, String> readCountsByCategoryId = Collections.emptyMap();
 
-  CategoryListArrayAdapter() {
+  public CategoryListArrayAdapter() {
     super(new CategoryDiffCallback());
   }
 
-  void submitCategories(
+  public void submitCategories(
       List<Category> categories,
       Map<Long, String> unreadCountsByCategoryId,
       Map<Long, String> readCountsByCategoryId) {

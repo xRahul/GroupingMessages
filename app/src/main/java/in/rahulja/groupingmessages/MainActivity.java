@@ -35,6 +35,8 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import in.rahulja.groupingmessages.data.db.CategoryDao;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
 import in.rahulja.groupingmessages.model.Category;
+import in.rahulja.groupingmessages.ui.AddCategoryFragment;
+import in.rahulja.groupingmessages.ui.CategoryListArrayAdapter;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 import in.rahulja.groupingmessages.vm.CategoriesViewModel;
 import java.util.ArrayList;
@@ -327,7 +329,7 @@ public class MainActivity extends AppCompatActivity
   }
 
   @Override
-  protected void onPostResume() {
+  public void onPostResume() {
     super.onPostResume();
     Log.d("GM/checkPerm", String.valueOf(Build.VERSION.SDK_INT));
     if (!isOnboardingDone()) {
@@ -382,7 +384,7 @@ public class MainActivity extends AppCompatActivity
         .show();
   }
 
-  void requestDeleteCategory(long categoryId) {
+  public void requestDeleteCategory(long categoryId) {
     categoriesViewModel.deleteCategory(categoryId);
   }
 
