@@ -4,12 +4,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.util.concurrent.atomic.AtomicReference;
-
 import android.os.Looper;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -44,10 +43,14 @@ public class AppExecutorsTest {
     AtomicReference<Throwable> captured = new AtomicReference<>();
     AtomicBoolean handlerOnMainThread = new AtomicBoolean(false);
     RuntimeException boom = new RuntimeException("boom");
-    AppExecutors.disk(() -> { throw boom; }, t -> {
-      captured.set(t);
-      handlerOnMainThread.set(Looper.getMainLooper().isCurrentThread());
-    });
+    AppExecutors.disk(
+        () -> {
+          throw boom;
+        },
+        t -> {
+          captured.set(t);
+          handlerOnMainThread.set(Looper.getMainLooper().isCurrentThread());
+        });
     drainDiskToCompletion();
     org.junit.Assert.assertSame(boom, captured.get());
     assertTrue(handlerOnMainThread.get());

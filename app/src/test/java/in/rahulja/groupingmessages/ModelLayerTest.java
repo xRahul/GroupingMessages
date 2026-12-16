@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 
-import android.database.Cursor;
 import android.database.MatrixCursor;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.model.ConfigEntry;
@@ -19,25 +18,24 @@ import org.robolectric.annotation.Config;
 public class ModelLayerTest {
 
   private static final String[] CATEGORY_COLUMNS = {
-      DatabaseContract.Category._ID,
-      DatabaseContract.Category.KEY_NAME,
-      DatabaseContract.Category.KEY_COLOR,
+    DatabaseContract.Category._ID,
+    DatabaseContract.Category.KEY_NAME,
+    DatabaseContract.Category.KEY_COLOR,
   };
 
   private static final String[] SMS_COLUMNS = {
-      DatabaseContract.Sms._ID,
-      DatabaseContract.Sms.KEY_CATEGORY_ID,
-      DatabaseContract.Sms.KEY_DATE,
-      DatabaseContract.Sms.KEY_VISIBILITY,
-      DatabaseContract.Sms.KEY_READ,
-      DatabaseContract.Sms.KEY_ADDRESS,
-      DatabaseContract.Sms.KEY_BODY,
-      DatabaseContract.Sms.KEY_SIMILAR_TO,
+    DatabaseContract.Sms._ID,
+    DatabaseContract.Sms.KEY_CATEGORY_ID,
+    DatabaseContract.Sms.KEY_DATE,
+    DatabaseContract.Sms.KEY_VISIBILITY,
+    DatabaseContract.Sms.KEY_READ,
+    DatabaseContract.Sms.KEY_ADDRESS,
+    DatabaseContract.Sms.KEY_BODY,
+    DatabaseContract.Sms.KEY_SIMILAR_TO,
   };
 
   private static final String[] CONFIG_COLUMNS = {
-      DatabaseContract.Config.KEY_NAME,
-      DatabaseContract.Config.KEY_VALUE,
+    DatabaseContract.Config.KEY_NAME, DatabaseContract.Config.KEY_VALUE,
   };
 
   @Test
@@ -91,11 +89,12 @@ public class ModelLayerTest {
     Category original = new Category(7L, "promo", -65536);
 
     MatrixCursor cursor = new MatrixCursor(CATEGORY_COLUMNS);
-    cursor.addRow(new Object[] {
-        original.getId(),
-        original.toContentValues().getAsString(DatabaseContract.Category.KEY_NAME),
-        original.toContentValues().getAsInteger(DatabaseContract.Category.KEY_COLOR),
-    });
+    cursor.addRow(
+        new Object[] {
+          original.getId(),
+          original.toContentValues().getAsString(DatabaseContract.Category.KEY_NAME),
+          original.toContentValues().getAsInteger(DatabaseContract.Category.KEY_COLOR),
+        });
     cursor.moveToFirst();
     Category parsed = Category.fromCursor(cursor);
 
@@ -106,20 +105,20 @@ public class ModelLayerTest {
 
   @Test
   public void smsContentValuesRoundTrip() {
-    Sms original =
-        new Sms(42L, 3L, 1699999999999L, 0, 1, "+91 98765 43210", "Hi there", 0L);
+    Sms original = new Sms(42L, 3L, 1699999999999L, 0, 1, "+91 98765 43210", "Hi there", 0L);
 
     MatrixCursor cursor = new MatrixCursor(SMS_COLUMNS);
-    cursor.addRow(new Object[] {
-        original.getId(),
-        original.toContentValues().getAsLong(DatabaseContract.Sms.KEY_CATEGORY_ID),
-        original.toContentValues().getAsLong(DatabaseContract.Sms.KEY_DATE),
-        original.toContentValues().getAsInteger(DatabaseContract.Sms.KEY_VISIBILITY),
-        original.getRead(),
-        original.toContentValues().getAsString(DatabaseContract.Sms.KEY_ADDRESS),
-        original.toContentValues().getAsString(DatabaseContract.Sms.KEY_BODY),
-        original.getSimilarTo(),
-    });
+    cursor.addRow(
+        new Object[] {
+          original.getId(),
+          original.toContentValues().getAsLong(DatabaseContract.Sms.KEY_CATEGORY_ID),
+          original.toContentValues().getAsLong(DatabaseContract.Sms.KEY_DATE),
+          original.toContentValues().getAsInteger(DatabaseContract.Sms.KEY_VISIBILITY),
+          original.getRead(),
+          original.toContentValues().getAsString(DatabaseContract.Sms.KEY_ADDRESS),
+          original.toContentValues().getAsString(DatabaseContract.Sms.KEY_BODY),
+          original.getSimilarTo(),
+        });
     cursor.moveToFirst();
     Sms parsed = Sms.fromCursor(cursor);
 
@@ -135,13 +134,15 @@ public class ModelLayerTest {
 
   @Test
   public void fromCursorThrowsWhenColumnMissing() {
-    MatrixCursor cursor = new MatrixCursor(new String[] {
-        DatabaseContract.Sms._ID,
-        DatabaseContract.Sms.KEY_CATEGORY_ID,
-        DatabaseContract.Sms.KEY_DATE,
-        DatabaseContract.Sms.KEY_VISIBILITY,
-        DatabaseContract.Sms.KEY_ADDRESS,
-    });
+    MatrixCursor cursor =
+        new MatrixCursor(
+            new String[] {
+              DatabaseContract.Sms._ID,
+              DatabaseContract.Sms.KEY_CATEGORY_ID,
+              DatabaseContract.Sms.KEY_DATE,
+              DatabaseContract.Sms.KEY_VISIBILITY,
+              DatabaseContract.Sms.KEY_ADDRESS,
+            });
     cursor.addRow(new Object[] {42L, 3L, 1699999999999L, 1, "+91 98765 43210"});
     cursor.moveToFirst();
 

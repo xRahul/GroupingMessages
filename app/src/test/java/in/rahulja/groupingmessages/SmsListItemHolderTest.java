@@ -37,8 +37,7 @@ public class SmsListItemHolderTest {
   }
 
   private static Sms sms(float simScore) {
-    return new Sms(
-        42L, 7L, 1234567890000L, 1, 0, "+15551234567", "Hello body", 0L, simScore);
+    return new Sms(42L, 7L, 1234567890000L, 1, 0, "+15551234567", "Hello body", 0L, simScore);
   }
 
   private <T extends View> T find(int id) {
@@ -50,8 +49,7 @@ public class SmsListItemHolderTest {
     holder.bindSms(sms(0.0f), "+15551234567", "Inbox", null, false, false);
 
     assertEquals("Hello body", ((TextView) find(R.id.sms_body_textview)).getText().toString());
-    assertEquals(
-        "+15551234567", ((TextView) find(R.id.sms_from_textview)).getText().toString());
+    assertEquals("+15551234567", ((TextView) find(R.id.sms_from_textview)).getText().toString());
     assertEquals(
         "Change Category - Inbox", ((Button) find(R.id.bucket_button)).getText().toString());
 
@@ -86,14 +84,11 @@ public class SmsListItemHolderTest {
   public void bindSmsFallsBackToConfidenceThenUnclassifiedWithoutSuggestionText() {
     holder.bindSms(sms(0.75f), "Alice", "Inbox", null, false, false);
 
-    assertEquals(
-        "75% match",
-        ((TextView) find(R.id.sms_confidence_textview)).getText().toString());
+    assertEquals("75% match", ((TextView) find(R.id.sms_confidence_textview)).getText().toString());
 
     holder.bindSms(sms(0.0f), "Alice", "Inbox", null, false, false);
 
     assertEquals(
-        "Unclassified",
-        ((TextView) find(R.id.sms_confidence_textview)).getText().toString());
+        "Unclassified", ((TextView) find(R.id.sms_confidence_textview)).getText().toString());
   }
 }

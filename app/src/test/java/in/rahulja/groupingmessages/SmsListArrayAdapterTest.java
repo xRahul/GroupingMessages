@@ -40,9 +40,12 @@ public class SmsListArrayAdapterTest {
   }
 
   private void submitAndWaitForList() throws InterruptedException {
-    adapter.submitSms(Arrays.asList(sms(11L), sms(12L)),
-        Collections.emptyMap(), Collections.emptyMap(),
-        Collections.emptyMap(), false);
+    adapter.submitSms(
+        Arrays.asList(sms(11L), sms(12L)),
+        Collections.emptyMap(),
+        Collections.emptyMap(),
+        Collections.emptyMap(),
+        false);
     long deadline = System.currentTimeMillis() + 10000L;
     while (adapter.getItemCount() < 2 && System.currentTimeMillis() < deadline) {
       Thread.sleep(10L);

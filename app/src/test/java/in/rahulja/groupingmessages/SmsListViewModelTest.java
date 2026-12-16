@@ -20,8 +20,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -29,9 +29,9 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowSystemClock;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -46,8 +46,7 @@ public class SmsListViewModelTest {
     // Robolectric keeps static state across tests of a class while giving each
     // test a fresh data dir; drop the helper singleton so the next open binds
     // to this test's own database file instead of a previous test's
-    java.lang.reflect.Field f =
-        DatabaseHelper.class.getDeclaredField("sInstance");
+    java.lang.reflect.Field f = DatabaseHelper.class.getDeclaredField("sInstance");
     f.setAccessible(true);
     DatabaseHelper inst = (DatabaseHelper) f.get(null);
     if (inst != null) {
@@ -66,8 +65,8 @@ public class SmsListViewModelTest {
     shadowOf(Looper.getMainLooper()).idle();
   }
 
-  private static Map<String, String> smsMap(long date, String body, long categoryId,
-      long similarTo) {
+  private static Map<String, String> smsMap(
+      long date, String body, long categoryId, long similarTo) {
     Map<String, String> sms = new HashMap<>();
     sms.put(DatabaseContract.Sms.KEY_DATE, String.valueOf(date));
     sms.put(DatabaseContract.Sms.KEY_PERSON, "0");
@@ -99,8 +98,7 @@ public class SmsListViewModelTest {
 
   /** Inserts an untrained sms and returns its stored row (with real _ID). */
   private Map<String, String> insertSms(long date, String body, long categoryId) {
-    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(
-        smsMap(date, body, categoryId, 0)));
+    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(smsMap(date, body, categoryId, 0)));
     for (Map<String, String> row : SmsDao.getAll(ctx)) {
       if (body.equals(row.get(DatabaseContract.Sms.KEY_BODY))) {
         return row;
@@ -117,8 +115,7 @@ public class SmsListViewModelTest {
   }
 
   @Test
-  public void swipeDeleteOnTrainedSmsHidesRowInsteadOfDeleting()
-      throws InterruptedException {
+  public void swipeDeleteOnTrainedSmsHidesRowInsteadOfDeleting() throws InterruptedException {
     long categoryId = CategoryDao.insert(ctx, "News");
     Map<String, String> row = insertSms(1000L, "trained one", categoryId);
     trainSelf(row);
@@ -204,8 +201,8 @@ public class SmsListViewModelTest {
     Map<String, String> first = insertSms(1000L, "one", categoryId);
     Map<String, String> second = insertSms(2000L, "two", categoryId);
 
-    viewModel.markRead(Collections.singletonList(
-        Long.parseLong(first.get(DatabaseContract.Sms._ID))));
+    viewModel.markRead(
+        Collections.singletonList(Long.parseLong(first.get(DatabaseContract.Sms._ID))));
     runPendingWorkToCompletion();
 
     int unreadAfterFirst = 0;
@@ -216,8 +213,8 @@ public class SmsListViewModelTest {
     }
     assertEquals(1, unreadAfterFirst);
 
-    viewModel.markRead(Collections.singletonList(
-        Long.parseLong(second.get(DatabaseContract.Sms._ID))));
+    viewModel.markRead(
+        Collections.singletonList(Long.parseLong(second.get(DatabaseContract.Sms._ID))));
     runPendingWorkToCompletion();
 
     for (Map<String, String> row : SmsDao.getAll(ctx)) {
@@ -241,21 +238,19 @@ public class SmsListViewModelTest {
     runPendingWorkToCompletion();
 
     for (Map<String, String> row : SmsDao.getAll(ctx)) {
-      assertEquals(String.valueOf(targetId),
-          row.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
+      assertEquals(String.valueOf(targetId), row.get(DatabaseContract.Sms.KEY_CATEGORY_ID));
     }
   }
 
   @Test
-  public void refreshAllCategoriesEmitsVisibleRowsAcrossCategories()
-      throws InterruptedException {
+  public void refreshAllCategoriesEmitsVisibleRowsAcrossCategories() throws InterruptedException {
     long firstCategory = CategoryDao.insert(ctx, "First");
     long secondCategory = CategoryDao.insert(ctx, "Second");
     insertSms(1000L, "first category", firstCategory);
     insertSms(2000L, "second category", secondCategory);
     Map<String, String> hidden = insertSms(3000L, "hidden row", secondCategory);
-    SmsDao.setVisibility(ctx, Collections.singletonList(
-        Long.parseLong(hidden.get(DatabaseContract.Sms._ID))), 0);
+    SmsDao.setVisibility(
+        ctx, Collections.singletonList(Long.parseLong(hidden.get(DatabaseContract.Sms._ID))), 0);
 
     viewModel.refresh(SmsListViewModel.ALL_CATEGORIES);
     runPendingWorkToCompletion();
@@ -266,8 +261,7 @@ public class SmsListViewModelTest {
   }
 
   @Test
-  public void refreshEmitsSameOrderAsLegacyCategoryQuery()
-      throws InterruptedException {
+  public void refreshEmitsSameOrderAsLegacyCategoryQuery() throws InterruptedException {
     long categoryId = CategoryDao.insert(ctx, "News");
     insertSms(3000L, "newest", categoryId);
     insertSms(1000L, "oldest", categoryId);
@@ -323,9 +317,13 @@ public class SmsListViewModelTest {
     return copy;
   }
 
-  private void seedUndoHandle(androidx.lifecycle.SavedStateHandle handle,
-      List<Map<String, String>> snapshot, long categoryId, long createdElapsedMs,
-      long deadlineElapsedMs, long deadlineWallMs) {
+  private void seedUndoHandle(
+      androidx.lifecycle.SavedStateHandle handle,
+      List<Map<String, String>> snapshot,
+      long categoryId,
+      long createdElapsedMs,
+      long deadlineElapsedMs,
+      long deadlineWallMs) {
     handle.set(SmsListViewModel.KEY_UNDO_SNAPSHOT, new ArrayList<>(copyOf(snapshot)));
     handle.set(SmsListViewModel.KEY_UNDO_CATEGORY_ID, categoryId);
     handle.set(SmsListViewModel.KEY_UNDO_CREATED_ELAPSED_MS, createdElapsedMs);
@@ -341,8 +339,7 @@ public class SmsListViewModelTest {
     org.junit.Assert.assertTrue(SmsListViewModel.isUndoExpired(1000L, 4000L, 4000L));
     org.junit.Assert.assertTrue(SmsListViewModel.isUndoExpired(1000L, 4000L, 5000L));
     // simulated reboot: monotonic clock reset below the stored creation time
-    org.junit.Assert.assertTrue(
-        SmsListViewModel.isUndoExpired(1000000L, 1003000L, 2000L));
+    org.junit.Assert.assertTrue(SmsListViewModel.isUndoExpired(1000000L, 1003000L, 2000L));
   }
 
   @Test
@@ -405,7 +402,12 @@ public class SmsListViewModelTest {
 
     long nowElapsed = android.os.SystemClock.elapsedRealtime();
     androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
-    seedUndoHandle(handle, snapshot, categoryId, nowElapsed - 5000L, nowElapsed - 1000L,
+    seedUndoHandle(
+        handle,
+        snapshot,
+        categoryId,
+        nowElapsed - 5000L,
+        nowElapsed - 1000L,
         System.currentTimeMillis() - 1000L);
 
     SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
@@ -427,8 +429,8 @@ public class SmsListViewModelTest {
     long nowElapsed = android.os.SystemClock.elapsedRealtime();
     long wallDeadline = System.currentTimeMillis() - 999999L;
     androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
-    seedUndoHandle(handle, snapshot, categoryId, nowElapsed - 1000L, nowElapsed + 60000L,
-        wallDeadline);
+    seedUndoHandle(
+        handle, snapshot, categoryId, nowElapsed - 1000L, nowElapsed + 60000L, wallDeadline);
 
     SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
     runPendingWorkToCompletion();
@@ -438,8 +440,7 @@ public class SmsListViewModelTest {
   }
 
   @Test
-  public void simulatedRebootDeletionStandsAndSweepLeavesDbUnchanged()
-      throws InterruptedException {
+  public void simulatedRebootDeletionStandsAndSweepLeavesDbUnchanged() throws InterruptedException {
     long categoryId = CategoryDao.insert(ctx, "News");
     Map<String, String> row = insertSms(1000L, "rebooted away", categoryId);
     long id = Long.parseLong(row.get(DatabaseContract.Sms._ID));
@@ -450,8 +451,13 @@ public class SmsListViewModelTest {
     long nowElapsed = android.os.SystemClock.elapsedRealtime();
     long createdAfterResetUptime = nowElapsed + 3600000L;
     androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
-    seedUndoHandle(handle, snapshot, categoryId, createdAfterResetUptime,
-        createdAfterResetUptime + 3000L, System.currentTimeMillis() + 3000L);
+    seedUndoHandle(
+        handle,
+        snapshot,
+        categoryId,
+        createdAfterResetUptime,
+        createdAfterResetUptime + 3000L,
+        System.currentTimeMillis() + 3000L);
 
     SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
     runPendingWorkToCompletion();
@@ -499,8 +505,8 @@ public class SmsListViewModelTest {
     runPendingWorkToCompletion();
     assertEquals(0, SmsDao.getAll(ctx).size());
     assertNotNull(vm.getPendingUndo().getValue());
-    assertEquals("second swiped",
-        vm.getPendingUndo().getValue().get(0).get(DatabaseContract.Sms.KEY_BODY));
+    assertEquals(
+        "second swiped", vm.getPendingUndo().getValue().get(0).get(DatabaseContract.Sms.KEY_BODY));
 
     vm.restorePendingUndo();
     runPendingWorkToCompletion();
@@ -582,8 +588,7 @@ public class SmsListViewModelTest {
 
     assertEquals(0, SmsDao.getAll(ctx).size());
     assertNotNull(batchSnapshot.get());
-    assertEquals("batch deleted",
-        batchSnapshot.get().get(0).get(DatabaseContract.Sms.KEY_BODY));
+    assertEquals("batch deleted", batchSnapshot.get().get(0).get(DatabaseContract.Sms.KEY_BODY));
     // one live snapshot max: the batch delete committed the prior swipe undo
     assertFalse(vm.hasLiveUndo());
     assertEquals(null, handle.get(SmsListViewModel.KEY_UNDO_SNAPSHOT));
@@ -625,8 +630,7 @@ public class SmsListViewModelTest {
     runPendingWorkToCompletion();
 
     assertEquals(0, SmsDao.getAll(ctx).size());
-    assertTrue("undo window must start at disk execution, not at call time",
-        vm.hasLiveUndo());
+    assertTrue("undo window must start at disk execution, not at call time", vm.hasLiveUndo());
     assertNotNull(vm.getPendingUndo().getValue());
     assertTrue(vm.pendingUndoRemainingMs() > 2500L);
   }
@@ -651,7 +655,12 @@ public class SmsListViewModelTest {
 
     long nowElapsed = android.os.SystemClock.elapsedRealtime();
     androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
-    seedUndoHandle(handle, snapshot, categoryId, nowElapsed - 1800L, nowElapsed + 1200L,
+    seedUndoHandle(
+        handle,
+        snapshot,
+        categoryId,
+        nowElapsed - 1800L,
+        nowElapsed + 1200L,
         System.currentTimeMillis() + 1200L);
 
     SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);
@@ -659,7 +668,8 @@ public class SmsListViewModelTest {
 
     assertNotNull(recreated.getPendingUndo().getValue());
     long remaining = recreated.pendingUndoRemainingMs();
-    assertTrue("remaining must be positive and within the seeded window, was " + remaining,
+    assertTrue(
+        "remaining must be positive and within the seeded window, was " + remaining,
         remaining > 0L && remaining <= 1200L);
   }
 
@@ -673,7 +683,12 @@ public class SmsListViewModelTest {
 
     long nowElapsed = android.os.SystemClock.elapsedRealtime();
     androidx.lifecycle.SavedStateHandle handle = new androidx.lifecycle.SavedStateHandle();
-    seedUndoHandle(handle, snapshot, categoryId, nowElapsed - 5000L, nowElapsed - 1000L,
+    seedUndoHandle(
+        handle,
+        snapshot,
+        categoryId,
+        nowElapsed - 5000L,
+        nowElapsed - 1000L,
         System.currentTimeMillis() - 1000L);
 
     SmsListViewModel recreated = new SmsListViewModel(getApplication(), handle);

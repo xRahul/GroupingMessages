@@ -63,10 +63,9 @@ import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowToast;
 
 /**
- * A2 black-box characterization of the SettingsFragment backup flows:
- * legacy confirm before SAF launch, plaintext two-step confirmation, encrypted
- * passphrase handling, export payload validity, fresh encryption randomness
- * and observed toast texts.
+ * A2 black-box characterization of the SettingsFragment backup flows: legacy confirm before SAF
+ * launch, plaintext two-step confirmation, encrypted passphrase handling, export payload validity,
+ * fresh encryption randomness and observed toast texts.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -103,13 +102,14 @@ public class SettingsBackupFlowTest {
     provider = new BackupProvider();
     ContentProviderController.of(provider).create(BackupProvider.AUTHORITY);
 
-    controller = Robolectric.buildActivity(SettingsActivity.class)
-        .create().start().resume().visible();
+    controller =
+        Robolectric.buildActivity(SettingsActivity.class).create().start().resume().visible();
     activity = controller.get();
     activity.getSupportFragmentManager().executePendingTransactions();
     shadowOf(Looper.getMainLooper()).idle();
-    fragment = (SettingsFragment) activity.getSupportFragmentManager()
-        .findFragmentById(R.id.settings_container);
+    fragment =
+        (SettingsFragment)
+            activity.getSupportFragmentManager().findFragmentById(R.id.settings_container);
     assertNotNull(fragment);
     assertTrue(activity instanceof androidx.appcompat.app.AppCompatActivity);
   }
@@ -163,7 +163,8 @@ public class SettingsBackupFlowTest {
   private AlertDialog latestAlertDialog() {
     Dialog dialog = ShadowDialog.getLatestDialog();
     assertNotNull("Expected a dialog to be shown", dialog);
-    assertTrue("Expected AppCompat AlertDialog but got " + dialog.getClass(),
+    assertTrue(
+        "Expected AppCompat AlertDialog but got " + dialog.getClass(),
         dialog instanceof AlertDialog);
     AlertDialog alert = (AlertDialog) dialog;
     assertTrue("Expected latest dialog to be showing", alert.isShowing());
@@ -216,14 +217,12 @@ public class SettingsBackupFlowTest {
   private void drainDiskToCompletion() throws InterruptedException {
     CountDownLatch latch = new CountDownLatch(1);
     AppExecutors.disk(latch::countDown);
-    assertTrue("Disk work did not finish within timeout",
-        latch.await(30, TimeUnit.SECONDS));
+    assertTrue("Disk work did not finish within timeout", latch.await(30, TimeUnit.SECONDS));
     shadowOf(Looper.getMainLooper()).idle();
   }
 
   private ShadowActivity.IntentForResult popPickerRequest(String expectedAction) {
-    ShadowActivity.IntentForResult started =
-        shadowOf(activity).getNextStartedActivityForResult();
+    ShadowActivity.IntentForResult started = shadowOf(activity).getNextStartedActivityForResult();
     assertNotNull("Expected SAF picker launch", started);
     assertEquals(expectedAction, started.intent.getAction());
     return started;
@@ -232,8 +231,8 @@ public class SettingsBackupFlowTest {
   private void dispatchUriResult(int requestCode, Uri uri) {
     Intent data = new Intent();
     data.setData(uri);
-    boolean dispatched = activity.getActivityResultRegistry()
-        .dispatchResult(requestCode, Activity.RESULT_OK, data);
+    boolean dispatched =
+        activity.getActivityResultRegistry().dispatchResult(requestCode, Activity.RESULT_OK, data);
     assertTrue("ActivityResultRegistry unknown request code " + requestCode, dispatched);
     shadowOf(Looper.getMainLooper()).idle();
   }
@@ -264,13 +263,11 @@ public class SettingsBackupFlowTest {
     assertDialogMessage(encryptDialog, R.string.export_encrypt_message);
     EditText input = findEditText(encryptDialog);
     assertNotNull("Passphrase input missing", input);
-    assertEquals(app.getString(R.string.export_passphrase_hint),
-        input.getHint().toString());
+    assertEquals(app.getString(R.string.export_passphrase_hint), input.getHint().toString());
     input.setText(passphrase);
     clickButton(encryptDialog, DialogInterface.BUTTON_POSITIVE);
 
-    ShadowActivity.IntentForResult started =
-        popPickerRequest(Intent.ACTION_CREATE_DOCUMENT);
+    ShadowActivity.IntentForResult started = popPickerRequest(Intent.ACTION_CREATE_DOCUMENT);
     assertEquals("application/octet-stream", started.intent.getType());
     assertEquals(EXPORT_BACKUP_NAME, started.intent.getStringExtra(Intent.EXTRA_TITLE));
 
@@ -278,8 +275,7 @@ public class SettingsBackupFlowTest {
     dispatchUriResult(started.requestCode, outputUri);
     drainDiskToCompletion();
     assertEquals(outputIndex + 1, provider.getOutputCount());
-    assertEquals(app.getString(R.string.export_db_completed),
-        ShadowToast.getTextOfLatestToast());
+    assertEquals(app.getString(R.string.export_db_completed), ShadowToast.getTextOfLatestToast());
     return provider.outputBytes(outputIndex);
   }
 
@@ -290,25 +286,25 @@ public class SettingsBackupFlowTest {
     assertDialogMessage(confirm, R.string.import_db_warning);
     assertButtonText(confirm, DialogInterface.BUTTON_POSITIVE, R.string.yes);
     assertButtonText(confirm, DialogInterface.BUTTON_NEGATIVE, R.string.no);
-    assertNull("Picker must not launch before legacy confirmation",
+    assertNull(
+        "Picker must not launch before legacy confirmation",
         shadowOf(activity).peekNextStartedActivityForResult());
     assertEquals(0, provider.getReadOpenCount());
 
     clickButton(confirm, DialogInterface.BUTTON_NEGATIVE);
-    assertNull("Cancel must not launch the picker",
-        shadowOf(activity).peekNextStartedActivityForResult());
+    assertNull(
+        "Cancel must not launch the picker", shadowOf(activity).peekNextStartedActivityForResult());
 
     clickPreference(SettingsFragment.PREF_IMPORT_DB);
     AlertDialog reopened = latestAlertDialog();
     clickButton(reopened, DialogInterface.BUTTON_POSITIVE);
-    ShadowActivity.IntentForResult started =
-        popPickerRequest(Intent.ACTION_OPEN_DOCUMENT);
+    ShadowActivity.IntentForResult started = popPickerRequest(Intent.ACTION_OPEN_DOCUMENT);
     assertEquals("*/*", started.intent.getType());
-    assertArrayEquals(new String[] {
-        "application/octet-stream",
-        "application/x-sqlite3",
-        "application/vnd.sqlite3"
-    }, started.intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES));
+    assertArrayEquals(
+        new String[] {
+          "application/octet-stream", "application/x-sqlite3", "application/vnd.sqlite3"
+        },
+        started.intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES));
   }
 
   @Test
@@ -319,11 +315,11 @@ public class SettingsBackupFlowTest {
     launchImportAndClassify(uri);
     AlertDialog plaintextDialog = latestAlertDialog();
     assertDialogMessage(plaintextDialog, R.string.import_plaintext_warning);
-    assertButtonText(plaintextDialog, DialogInterface.BUTTON_POSITIVE,
-        R.string.import_plaintext_confirm);
+    assertButtonText(
+        plaintextDialog, DialogInterface.BUTTON_POSITIVE, R.string.import_plaintext_confirm);
     assertTrue(plaintextDialog.getButton(DialogInterface.BUTTON_NEGATIVE) != null);
-    assertEquals("Plaintext import must not change DB before confirmation",
-        LIVE_VALUE, probeValue());
+    assertEquals(
+        "Plaintext import must not change DB before confirmation", LIVE_VALUE, probeValue());
     assertEquals(1, provider.getReadOpenCount());
 
     ShadowToast.reset();
@@ -331,10 +327,11 @@ public class SettingsBackupFlowTest {
     drainDiskToCompletion();
     AppDatabase.get(app);
     assertEquals("imported-plaintext", probeValue());
-    assertEquals("Classification and import must each open fresh descriptors",
-        2, provider.getReadOpenCount());
-    assertEquals(app.getString(R.string.import_db_completed),
-        ShadowToast.getTextOfLatestToast());
+    assertEquals(
+        "Classification and import must each open fresh descriptors",
+        2,
+        provider.getReadOpenCount());
+    assertEquals(app.getString(R.string.import_db_completed), ShadowToast.getTextOfLatestToast());
   }
 
   @Test
@@ -348,8 +345,7 @@ public class SettingsBackupFlowTest {
     assertButtonText(passphraseDialog, DialogInterface.BUTTON_POSITIVE, R.string.ok);
     EditText input = findEditText(passphraseDialog);
     assertNotNull("Passphrase input missing", input);
-    assertEquals(app.getString(R.string.import_passphrase_hint),
-        input.getHint().toString());
+    assertEquals(app.getString(R.string.import_passphrase_hint), input.getHint().toString());
 
     input.setText("wrong passphrase");
     ShadowToast.reset();
@@ -357,8 +353,7 @@ public class SettingsBackupFlowTest {
     drainDiskToCompletion();
     AppDatabase.get(app);
     assertEquals("Wrong passphrase must leave live DB unchanged", LIVE_VALUE, probeValue());
-    assertEquals(app.getString(R.string.import_db_failed),
-        ShadowToast.getTextOfLatestToast());
+    assertEquals(app.getString(R.string.import_db_failed), ShadowToast.getTextOfLatestToast());
     assertEquals(2, provider.getReadOpenCount());
   }
 
@@ -379,8 +374,7 @@ public class SettingsBackupFlowTest {
     drainDiskToCompletion();
     AppDatabase.get(app);
     assertEquals("Empty passphrase must leave live DB unchanged", LIVE_VALUE, probeValue());
-    assertEquals(app.getString(R.string.import_db_failed),
-        ShadowToast.getTextOfLatestToast());
+    assertEquals(app.getString(R.string.import_db_failed), ShadowToast.getTextOfLatestToast());
     assertEquals(2, provider.getReadOpenCount());
   }
 
@@ -402,8 +396,7 @@ public class SettingsBackupFlowTest {
     AppDatabase.get(app);
     assertEquals("imported-encrypted", probeValue());
     assertEquals(2, provider.getReadOpenCount());
-    assertEquals(app.getString(R.string.import_db_completed),
-        ShadowToast.getTextOfLatestToast());
+    assertEquals(app.getString(R.string.import_db_completed), ShadowToast.getTextOfLatestToast());
   }
 
   @Test
@@ -412,8 +405,7 @@ public class SettingsBackupFlowTest {
     byte[] exported = exportThroughPicker("", inputUri("export-plain.db"));
 
     assertTrue(exported.length > 100);
-    assertEquals("SQLite format 3\u0000",
-        new String(exported, 0, 16, StandardCharsets.US_ASCII));
+    assertEquals("SQLite format 3\u0000", new String(exported, 0, 16, StandardCharsets.US_ASCII));
     assertFalse(BackupCrypto.isEncrypted(new ByteArrayInputStream(exported)));
 
     ConfigDao.put(app, PROBE_KEY, "mutated-after-plaintext-export");
@@ -431,10 +423,8 @@ public class SettingsBackupFlowTest {
     byte[] first = exportThroughPicker(passphrase, outputUri);
     byte[] second = exportThroughPicker(passphrase, outputUri);
 
-    assertEquals("GMBK2",
-        new String(first, 0, 5, StandardCharsets.US_ASCII));
-    assertEquals("GMBK2",
-        new String(second, 0, 5, StandardCharsets.US_ASCII));
+    assertEquals("GMBK2", new String(first, 0, 5, StandardCharsets.US_ASCII));
+    assertEquals("GMBK2", new String(second, 0, 5, StandardCharsets.US_ASCII));
     assertTrue(BackupCrypto.isEncrypted(new ByteArrayInputStream(first)));
     assertTrue(BackupCrypto.isEncrypted(new ByteArrayInputStream(second)));
     assertTrue(first.length > V2_HEADER_LENGTH);
@@ -444,10 +434,8 @@ public class SettingsBackupFlowTest {
     byte[] salt2 = Arrays.copyOfRange(second, SALT_OFFSET, SALT_OFFSET + SALT_LENGTH);
     byte[] iv1 = Arrays.copyOfRange(first, IV_OFFSET, IV_OFFSET + IV_LENGTH);
     byte[] iv2 = Arrays.copyOfRange(second, IV_OFFSET, IV_OFFSET + IV_LENGTH);
-    assertFalse("Each encrypted export must use a fresh salt",
-        Arrays.equals(salt1, salt2));
-    assertFalse("Each encrypted export must use a fresh IV",
-        Arrays.equals(iv1, iv2));
+    assertFalse("Each encrypted export must use a fresh salt", Arrays.equals(salt1, salt2));
+    assertFalse("Each encrypted export must use a fresh IV", Arrays.equals(iv1, iv2));
 
     ConfigDao.put(app, PROBE_KEY, "mutated-after-encrypted-export");
     DatabaseBackup.importFrom(app, new ByteArrayInputStream(first), PASSPHRASE);
@@ -456,9 +444,9 @@ public class SettingsBackupFlowTest {
   }
 
   /**
-   * Test ContentProvider serving fresh read descriptors per open and capturing
-   * every written descriptor into its own file. Robolectric attaches and
-   * registers it via ContentProviderController.
+   * Test ContentProvider serving fresh read descriptors per open and capturing every written
+   * descriptor into its own file. Robolectric attaches and registers it via
+   * ContentProviderController.
    */
   public static class BackupProvider extends ContentProvider {
 
@@ -529,35 +517,34 @@ public class SettingsBackupFlowTest {
 
     private static boolean isWriteMode(String mode) {
       return mode != null
-          && (mode.contains("w") || mode.contains("a") || mode.contains("+")
-              || mode.contains("t"));
+          && (mode.contains("w") || mode.contains("a") || mode.contains("+") || mode.contains("t"));
     }
 
     @Override
-    public AssetFileDescriptor openAssetFile(Uri uri, String mode)
-        throws FileNotFoundException {
+    public AssetFileDescriptor openAssetFile(Uri uri, String mode) throws FileNotFoundException {
       boolean write = isWriteMode(mode);
       File file = write ? newWriteFile() : newReadFile(uri);
-      int flags = write
-          ? ParcelFileDescriptor.MODE_READ_WRITE
-              | ParcelFileDescriptor.MODE_CREATE
-              | ParcelFileDescriptor.MODE_TRUNCATE
-          : ParcelFileDescriptor.MODE_READ_ONLY;
+      int flags =
+          write
+              ? ParcelFileDescriptor.MODE_READ_WRITE
+                  | ParcelFileDescriptor.MODE_CREATE
+                  | ParcelFileDescriptor.MODE_TRUNCATE
+              : ParcelFileDescriptor.MODE_READ_ONLY;
       ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(file, flags);
       long length = write ? AssetFileDescriptor.UNKNOWN_LENGTH : file.length();
       return new AssetFileDescriptor(descriptor, 0, length);
     }
 
     @Override
-    public ParcelFileDescriptor openFile(Uri uri, String mode)
-        throws FileNotFoundException {
+    public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
       boolean write = isWriteMode(mode);
       File file = write ? newWriteFile() : newReadFile(uri);
-      int flags = write
-          ? ParcelFileDescriptor.MODE_READ_WRITE
-              | ParcelFileDescriptor.MODE_CREATE
-              | ParcelFileDescriptor.MODE_TRUNCATE
-          : ParcelFileDescriptor.MODE_READ_ONLY;
+      int flags =
+          write
+              ? ParcelFileDescriptor.MODE_READ_WRITE
+                  | ParcelFileDescriptor.MODE_CREATE
+                  | ParcelFileDescriptor.MODE_TRUNCATE
+              : ParcelFileDescriptor.MODE_READ_ONLY;
       return ParcelFileDescriptor.open(file, flags);
     }
 
@@ -567,8 +554,8 @@ public class SettingsBackupFlowTest {
     }
 
     @Override
-    public Cursor query(Uri uri, String[] projection, String selection,
-        String[] selectionArgs, String sortOrder) {
+    public Cursor query(
+        Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
       return null;
     }
 
@@ -588,8 +575,7 @@ public class SettingsBackupFlowTest {
     }
 
     @Override
-    public int update(Uri uri, ContentValues values, String selection,
-        String[] selectionArgs) {
+    public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
       return 0;
     }
   }

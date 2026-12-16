@@ -15,9 +15,7 @@ public final class TextVectorizer {
   private final Set<String> stopwords;
 
   public TextVectorizer(List<String> stopwords) {
-    this.stopwords = stopwords == null
-        ? new HashSet<String>()
-        : new HashSet<>(stopwords);
+    this.stopwords = stopwords == null ? new HashSet<String>() : new HashSet<>(stopwords);
   }
 
   public static String normalize(String raw) {
@@ -27,8 +25,8 @@ public final class TextVectorizer {
     return NON_ALPHANUMERIC.matcher(raw.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
   }
 
-  public Map<String, Double> tfIdfVector(String text, Map<String, Integer> documentFrequency,
-      long corpusSize) {
+  public Map<String, Double> tfIdfVector(
+      String text, Map<String, Integer> documentFrequency, long corpusSize) {
     String normalized = normalize(text);
     Map<String, Integer> termCounts = new LinkedHashMap<>();
     int tokenCount = 0;
@@ -48,9 +46,10 @@ public final class TextVectorizer {
     }
     for (Map.Entry<String, Integer> entry : termCounts.entrySet()) {
       double tf = entry.getValue() / (double) tokenCount;
-      int df = documentFrequency != null && documentFrequency.containsKey(entry.getKey())
-          ? documentFrequency.get(entry.getKey())
-          : 0;
+      int df =
+          documentFrequency != null && documentFrequency.containsKey(entry.getKey())
+              ? documentFrequency.get(entry.getKey())
+              : 0;
       double idf = Math.log((corpusSize + 1) / (double) (df + 1));
       vector.put(entry.getKey(), tf * idf);
     }

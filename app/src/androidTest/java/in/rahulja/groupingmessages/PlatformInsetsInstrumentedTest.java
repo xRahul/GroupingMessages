@@ -21,24 +21,22 @@ import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
 /**
- * API 36 platform scaffold (Task 10): edge-to-edge insets, predictive back,
- * adaptive rotation for {@link SmsActivity}.
+ * API 36 platform scaffold (Task 10): edge-to-edge insets, predictive back, adaptive rotation for
+ * {@link SmsActivity}.
  *
- * <p>Compile-verified locally with {@code assembleDebugAndroidTest} only.
- * Execution is CI (instrumented API 24/36 matrix) / manual-final checklist
- * per {@code docs/PLATFORM.md} (Accessibility Scanner, TalkBack, predictive
- * gesture, free-form resize) — Gate L never claims a device pass from this
- * file. Assertions that need a live window assume non-null root insets.
+ * <p>Compile-verified locally with {@code assembleDebugAndroidTest} only. Execution is CI
+ * (instrumented API 24/36 matrix) / manual-final checklist per {@code docs/PLATFORM.md}
+ * (Accessibility Scanner, TalkBack, predictive gesture, free-form resize) — Gate L never claims a
+ * device pass from this file. Assertions that need a live window assume non-null root insets.
  */
 @RunWith(JUnit4.class)
 public class PlatformInsetsInstrumentedTest {
 
   private ActivityScenario<SmsActivity> launchSmsActivity() {
-    Intent intent = new Intent(
-        InstrumentationRegistry.getInstrumentation().getTargetContext(),
-        SmsActivity.class);
-    intent.putExtra(SmsActivity.CATEGORY_ID,
-        String.valueOf(SmsListViewModel.ALL_CATEGORIES));
+    Intent intent =
+        new Intent(
+            InstrumentationRegistry.getInstrumentation().getTargetContext(), SmsActivity.class);
+    intent.putExtra(SmsActivity.CATEGORY_ID, String.valueOf(SmsListViewModel.ALL_CATEGORIES));
     return ActivityScenario.launch(intent);
   }
 
@@ -63,13 +61,14 @@ public class PlatformInsetsInstrumentedTest {
   @Test
   public void smsActivityLandscapeRecreateKeepsInsets() {
     try (ActivityScenario<SmsActivity> scenario = launchSmsActivity()) {
-      scenario.onActivity(activity -> activity.setRequestedOrientation(
-          ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+      scenario.onActivity(
+          activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
       scenario.recreate();
       scenario.onActivity(activity -> {
-        assertTrue(activity.getResources().getConfiguration().orientation
-            == Configuration.ORIENTATION_LANDSCAPE
-            || activity.getResources().getConfiguration().smallestScreenWidthDp >= 0);
+        assertTrue(
+            activity.getResources().getConfiguration().orientation
+                    == Configuration.ORIENTATION_LANDSCAPE
+                || activity.getResources().getConfiguration().smallestScreenWidthDp >= 0);
         assertRootPaddingMatchesSystemBars(activity);
       });
     }
@@ -80,17 +79,18 @@ public class PlatformInsetsInstrumentedTest {
     try (ActivityScenario<SmsActivity> scenario = launchSmsActivity()) {
       scenario.onActivity(activity -> {
         final boolean[] progressed = {false};
-        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
-          @Override
-          public void handleOnBackPressed() {
-            progressed[0] = true;
-          }
+        OnBackPressedCallback callback =
+            new OnBackPressedCallback(true) {
+              @Override
+              public void handleOnBackPressed() {
+                progressed[0] = true;
+              }
 
-          @Override
-          public void handleOnBackProgressed(BackEventCompat backEvent) {
-            progressed[0] = true;
-          }
-        };
+              @Override
+              public void handleOnBackProgressed(BackEventCompat backEvent) {
+                progressed[0] = true;
+              }
+            };
         activity.getOnBackPressedDispatcher().addCallback(activity, callback);
         activity.getOnBackPressedDispatcher().onBackPressed();
         assertTrue("registered back callback must intercept", progressed[0]);

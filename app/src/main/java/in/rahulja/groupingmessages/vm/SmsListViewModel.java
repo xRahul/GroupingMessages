@@ -10,7 +10,6 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
-import in.rahulja.groupingmessages.DatabaseContract;
 import in.rahulja.groupingmessages.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.ArrayList;
@@ -54,8 +53,8 @@ public class SmsListViewModel extends AndroidViewModel {
     this(application, new SavedStateHandle());
   }
 
-  public SmsListViewModel(@NonNull Application application,
-      @NonNull SavedStateHandle savedStateHandle) {
+  public SmsListViewModel(
+      @NonNull Application application, @NonNull SavedStateHandle savedStateHandle) {
     super(application);
     this.savedStateHandle = savedStateHandle;
     // Single purge actor on init: an expired (or reboot-invalidated) snapshot
@@ -90,8 +89,7 @@ public class SmsListViewModel extends AndroidViewModel {
   private void postError(Throwable t) {
     Log.e(TAG, "Background sms-list work failed", t);
     String message = t.getMessage();
-    error.setValue(message != null && !message.isEmpty()
-        ? message : t.getClass().getSimpleName());
+    error.setValue(message != null && !message.isEmpty() ? message : t.getClass().getSimpleName());
   }
 
   private void runOnDisk(Runnable work) {
@@ -101,8 +99,8 @@ public class SmsListViewModel extends AndroidViewModel {
   // ---- saved UI state (selection/query/scroll/mode) ----
 
   public void setSavedSelectedIds(Collection<Long> ids) {
-    savedStateHandle.set(KEY_SELECTED_IDS,
-        ids == null ? new ArrayList<Long>() : new ArrayList<>(ids));
+    savedStateHandle.set(
+        KEY_SELECTED_IDS, ids == null ? new ArrayList<Long>() : new ArrayList<>(ids));
   }
 
   @SuppressWarnings("unchecked")
@@ -148,14 +146,13 @@ public class SmsListViewModel extends AndroidViewModel {
   // ---- durable single-swipe undo ----
 
   /**
-   * Elapsed-realtime expiry decision (normative clock). The wall clock is
-   * display-only and never consulted, so disagreement resolves in favour of
-   * elapsed time. {@code now < created} means the monotonic clock was reset
-   * (reboot): the stored absolute deadline belongs to a previous boot epoch
-   * and the deletion stands.
+   * Elapsed-realtime expiry decision (normative clock). The wall clock is display-only and never
+   * consulted, so disagreement resolves in favour of elapsed time. {@code now < created} means the
+   * monotonic clock was reset (reboot): the stored absolute deadline belongs to a previous boot
+   * epoch and the deletion stands.
    */
-  public static boolean isUndoExpired(long createdElapsedMs, long deadlineElapsedMs,
-      long nowElapsedMs) {
+  public static boolean isUndoExpired(
+      long createdElapsedMs, long deadlineElapsedMs, long nowElapsedMs) {
     if (nowElapsedMs < createdElapsedMs) {
       return true;
     }
@@ -163,8 +160,8 @@ public class SmsListViewModel extends AndroidViewModel {
   }
 
   /** Milliseconds of undo window left at {@code nowElapsedMs}; 0 once expired. */
-  public static long remainingUndoMs(long createdElapsedMs, long deadlineElapsedMs,
-      long nowElapsedMs) {
+  public static long remainingUndoMs(
+      long createdElapsedMs, long deadlineElapsedMs, long nowElapsedMs) {
     if (isUndoExpired(createdElapsedMs, deadlineElapsedMs, nowElapsedMs)) {
       return 0L;
     }
@@ -177,8 +174,10 @@ public class SmsListViewModel extends AndroidViewModel {
       if (snapshotValue() == null) {
         return 0L;
       }
-      return remainingUndoMs(longValue(KEY_UNDO_CREATED_ELAPSED_MS, 0L),
-          longValue(KEY_UNDO_DEADLINE_ELAPSED_MS, 0L), SystemClock.elapsedRealtime());
+      return remainingUndoMs(
+          longValue(KEY_UNDO_CREATED_ELAPSED_MS, 0L),
+          longValue(KEY_UNDO_DEADLINE_ELAPSED_MS, 0L),
+          SystemClock.elapsedRealtime());
     }
   }
 
@@ -240,13 +239,12 @@ public class SmsListViewModel extends AndroidViewModel {
   }
 
   /**
-   * Routes a single swipe through the batch snapshot/restore path: snapshot
-   * via {@code getByIds}, delete via {@code deleteSmsByIds} (self-trained
-   * rows hidden, untrained rows removed), snapshot + both deadlines stored
-   * in saved state for durable undo. At most one live snapshot: a new swipe
-   * commits (discards) any prior unrestored snapshot. The persisted
-   * elapsed deadline is the purge authority; the Handler wakeup below only
-   * prompts the purge check and is re-derived from the handle on rebind.
+   * Routes a single swipe through the batch snapshot/restore path: snapshot via {@code getByIds},
+   * delete via {@code deleteSmsByIds} (self-trained rows hidden, untrained rows removed), snapshot
+   * + both deadlines stored in saved state for durable undo. At most one live snapshot: a new swipe
+   * commits (discards) any prior unrestored snapshot. The persisted elapsed deadline is the purge
+   * authority; the Handler wakeup below only prompts the purge check and is re-derived from the
+   * handle on rebind.
    */
   public void swipeDelete(Sms sms, long categoryId) {
     if (sms == null) {
@@ -268,8 +266,7 @@ public class SmsListViewModel extends AndroidViewModel {
         long createdElapsedMs = SystemClock.elapsedRealtime();
         long deadlineElapsedMs = createdElapsedMs + UNDO_WINDOW_MS;
         long deadlineWallMs = System.currentTimeMillis() + UNDO_WINDOW_MS;
-        storeUndoLocked(snapshot, categoryId, createdElapsedMs, deadlineElapsedMs,
-            deadlineWallMs);
+        storeUndoLocked(snapshot, categoryId, createdElapsedMs, deadlineElapsedMs, deadlineWallMs);
         refreshList(application, categoryId);
         AppExecutors.main(this::postPendingUndoOffer);
       } catch (Throwable t) {
@@ -334,10 +331,9 @@ public class SmsListViewModel extends AndroidViewModel {
   }
 
   /**
-   * Posts the undo offer on main only if the stored snapshot is still live
-   * at post time; a snapshot that expired while queued behind disk work is
-   * never offered (born-expired offers are dropped, purge wakeup scheduled
-   * at zero remaining so the sweep clears it promptly).
+   * Posts the undo offer on main only if the stored snapshot is still live at post time; a snapshot
+   * that expired while queued behind disk work is never offered (born-expired offers are dropped,
+   * purge wakeup scheduled at zero remaining so the sweep clears it promptly).
    */
   private void postPendingUndoOffer() {
     PendingUndo live;
@@ -354,10 +350,9 @@ public class SmsListViewModel extends AndroidViewModel {
   }
 
   /**
-   * The one shared commit-prior step: discards any stored swipe snapshot
-   * (its deletion stands) and clears its offer. Runs on the disk thread at
-   * the head of every new delete (batch or single swipe), so at most one
-   * live snapshot ever exists and recreation never re-offers a committed
+   * The one shared commit-prior step: discards any stored swipe snapshot (its deletion stands) and
+   * clears its offer. Runs on the disk thread at the head of every new delete (batch or single
+   * swipe), so at most one live snapshot ever exists and recreation never re-offers a committed
    * row. No second snapshot store is involved.
    */
   private void commitPriorUndoOnDisk() {
@@ -377,8 +372,8 @@ public class SmsListViewModel extends AndroidViewModel {
   }
 
   private void schedulePurgeWakeup() {
-    long remaining = Math.max(0L,
-        getPendingUndoDeadlineElapsedMs() - SystemClock.elapsedRealtime());
+    long remaining =
+        Math.max(0L, getPendingUndoDeadlineElapsedMs() - SystemClock.elapsedRealtime());
     purgeHandler.removeCallbacks(purgeWakeup);
     purgeHandler.postDelayed(purgeWakeup, remaining);
   }
@@ -410,8 +405,12 @@ public class SmsListViewModel extends AndroidViewModel {
     return new PendingUndo(snapshot, longValue(KEY_UNDO_CATEGORY_ID, ALL_CATEGORIES));
   }
 
-  private void storeUndoLocked(List<Map<String, String>> snapshot, long categoryId,
-      long createdElapsedMs, long deadlineElapsedMs, long deadlineWallMs) {
+  private void storeUndoLocked(
+      List<Map<String, String>> snapshot,
+      long categoryId,
+      long createdElapsedMs,
+      long deadlineElapsedMs,
+      long deadlineWallMs) {
     synchronized (undoLock) {
       savedStateHandle.set(KEY_UNDO_SNAPSHOT, new ArrayList<>(copyOf(snapshot)));
       savedStateHandle.set(KEY_UNDO_CATEGORY_ID, categoryId);
@@ -464,10 +463,11 @@ public class SmsListViewModel extends AndroidViewModel {
     long afterDate = 0L;
     long afterId = -1L;
     while (true) {
-      List<Sms> page = categoryId == ALL_CATEGORIES
-          ? SmsDao.getAllVisiblePage(application, afterDate, afterId, SmsDao.PAGE_SIZE)
-          : SmsDao.getVisibleByCategoryPage(application, categoryId, afterDate, afterId,
-              SmsDao.PAGE_SIZE);
+      List<Sms> page =
+          categoryId == ALL_CATEGORIES
+              ? SmsDao.getAllVisiblePage(application, afterDate, afterId, SmsDao.PAGE_SIZE)
+              : SmsDao.getVisibleByCategoryPage(
+                  application, categoryId, afterDate, afterId, SmsDao.PAGE_SIZE);
       loadedSms.addAll(page);
       if (page.size() < SmsDao.PAGE_SIZE) {
         break;

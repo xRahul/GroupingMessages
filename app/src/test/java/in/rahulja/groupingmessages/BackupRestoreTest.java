@@ -39,8 +39,7 @@ public class BackupRestoreTest {
     // Robolectric keeps static state across tests of a class while giving each
     // test a fresh data dir; drop the helper singleton so the next open binds
     // to this test's own database file instead of a previous test's
-    java.lang.reflect.Field f =
-        DatabaseHelper.class.getDeclaredField("sInstance");
+    java.lang.reflect.Field f = DatabaseHelper.class.getDeclaredField("sInstance");
     f.setAccessible(true);
     DatabaseHelper inst = (DatabaseHelper) f.get(null);
     if (inst != null) {
@@ -73,8 +72,7 @@ public class BackupRestoreTest {
     AppDatabase.get(ctx);
     assertEquals(PROBE_VALUE, ConfigDao.getValue(ctx, PROBE_KEY));
     assertNotNull(CategoryDao.getById(ctx, categoryId));
-    assertEquals("ExportedCategory",
-        CategoryDao.getById(ctx, categoryId).getName());
+    assertEquals("ExportedCategory", CategoryDao.getById(ctx, categoryId).getName());
   }
 
   @Test
@@ -82,9 +80,8 @@ public class BackupRestoreTest {
     ConfigDao.put(ctx, PROBE_KEY, PROBE_VALUE);
     DatabaseBackup.exportDb(ctx);
     try (android.database.sqlite.SQLiteDatabase backup =
-             android.database.sqlite.SQLiteDatabase.openDatabase(
-                 backupFile.getPath(), null,
-                 android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)) {
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            backupFile.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)) {
       backup.setVersion(DatabaseContract.DATABASE_VERSION + 1);
     }
 
@@ -139,14 +136,12 @@ public class BackupRestoreTest {
   }
 
   @Test
-  public void corruptBackupSurfacesExceptionInsteadOfProcessDeath()
-      throws Exception {
+  public void corruptBackupSurfacesExceptionInsteadOfProcessDeath() throws Exception {
     ConfigDao.put(ctx, PROBE_KEY, PROBE_VALUE);
 
     DatabaseBackup.exportDb(ctx);
     try (FileOutputStream out = new FileOutputStream(backupFile)) {
-      out.write("this is definitely not a sqlite database".getBytes(
-          StandardCharsets.UTF_8));
+      out.write("this is definitely not a sqlite database".getBytes(StandardCharsets.UTF_8));
     }
 
     // Corruption surfaces from importDb as an exception that propagates to
@@ -162,8 +157,9 @@ public class BackupRestoreTest {
     assertEquals(PROBE_VALUE, ConfigDao.getValue(ctx, PROBE_KEY));
   }
 
-  private File buildBackupFixture(String name, int version, String smsCreate,
-      boolean includeUnknownCategory) throws IOException {
+  private File buildBackupFixture(
+      String name, int version, String smsCreate, boolean includeUnknownCategory)
+      throws IOException {
     File file = new File(ctx.getExternalFilesDir(null), name);
     if (file.exists()) {
       assertTrue(file.delete());
@@ -174,19 +170,21 @@ public class BackupRestoreTest {
     }
     android.database.sqlite.SQLiteDatabase db =
         android.database.sqlite.SQLiteDatabase.openDatabase(
-            file.getPath(), null,
-            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE);
-    db.execSQL("CREATE TABLE config (_id INTEGER PRIMARY KEY, name TEXT not null unique,"
-        + " value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
-        + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
-    db.execSQL("CREATE TABLE category (_id INTEGER PRIMARY KEY, name TEXT, color TEXT,"
-        + " visibility INTEGER DEFAULT 1,"
-        + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
-        + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+            file.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE);
+    db.execSQL(
+        "CREATE TABLE config (_id INTEGER PRIMARY KEY, name TEXT not null unique,"
+            + " value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+            + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+    db.execSQL(
+        "CREATE TABLE category (_id INTEGER PRIMARY KEY, name TEXT, color TEXT,"
+            + " visibility INTEGER DEFAULT 1,"
+            + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+            + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
     db.execSQL(smsCreate);
     if (includeUnknownCategory) {
-      db.execSQL("INSERT INTO category (_id, name, color, visibility)"
-          + " VALUES (1, 'Unknown', '-1', 1)");
+      db.execSQL(
+          "INSERT INTO category (_id, name, color, visibility)"
+              + " VALUES (1, 'Unknown', '-1', 1)");
     }
     db.setVersion(version);
     db.close();
@@ -195,19 +193,19 @@ public class BackupRestoreTest {
 
   private static final String SMS_COMMON =
       "_id INTEGER PRIMARY KEY, date INTEGER, person INTEGER, read INTEGER DEFAULT 0,"
-      + " seen INTEGER DEFAULT 0, subject TEXT, address TEXT, body TEXT,";
+          + " seen INTEGER DEFAULT 0, subject TEXT, address TEXT, body TEXT,";
 
   private static final String SMS_TAIL_WITH_PROVIDER =
       "category_id INTEGER, provider_id INTEGER, similar_to INTEGER,"
-      + " similarity_score REAL DEFAULT 0.0,"
-      + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
-      + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
+          + " similarity_score REAL DEFAULT 0.0,"
+          + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+          + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
 
   private static final String SMS_TAIL_V3 =
       "category_id INTEGER, similar_to INTEGER,"
-      + " similarity_score REAL DEFAULT 0.0,"
-      + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
-      + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
+          + " similarity_score REAL DEFAULT 0.0,"
+          + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+          + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
 
   private static final String SMS_V3_COLUMNS =
       "cleaned_sms TEXT DEFAULT '', visibility INTEGER DEFAULT 1, sender_type INTEGER,";
@@ -224,33 +222,46 @@ public class BackupRestoreTest {
 
   @Test
   public void validatorAcceptsV3FileAgainstDeclaredVersion() throws Exception {
-    File file = buildBackupFixture("validator-v3.db", 3,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    File file =
+        buildBackupFixture(
+            "validator-v3.db",
+            3,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3,
+            true);
     DatabaseBackup.validateBackupFile(file);
   }
 
   @Test
   public void validatorAcceptsV4FileAgainstDeclaredVersion() throws Exception {
-    File file = buildBackupFixture("validator-v4.db", 4,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
-        true);
+    File file =
+        buildBackupFixture(
+            "validator-v4.db",
+            4,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+            true);
     DatabaseBackup.validateBackupFile(file);
   }
 
   @Test
   public void validatorRejectsVersionZeroByName() throws Exception {
-    File file = buildBackupFixture("validator-v0.db", 0,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
-        true);
+    File file =
+        buildBackupFixture(
+            "validator-v0.db",
+            0,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+            true);
     String message = expectValidationFailure(file);
     assertTrue(message, message.contains("version: 0"));
   }
 
   @Test
   public void validatorRejectsFutureVersionByName() throws Exception {
-    File file = buildBackupFixture("validator-v5.db", 5,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
-        true);
+    File file =
+        buildBackupFixture(
+            "validator-v5.db",
+            5,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+            true);
     String message = expectValidationFailure(file);
     assertTrue(message, message.contains("version: 5"));
   }
@@ -259,8 +270,12 @@ public class BackupRestoreTest {
   public void validatorRejectsFutureColumnsOnOlderDeclaredFileByName() throws Exception {
     // Declared v1 but carries the v2-added columns: exact-set check must reject
     // (installing this would brick-loop on duplicate-column ALTERs at upgrade).
-    File file = buildBackupFixture("validator-v1-with-v2-cols.db", 1,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    File file =
+        buildBackupFixture(
+            "validator-v1-with-v2-cols.db",
+            1,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3,
+            true);
     String message = expectValidationFailure(file);
     assertTrue(message, message.contains("extra"));
     assertTrue(message, message.contains("sms.cleaned_sms"));
@@ -270,17 +285,24 @@ public class BackupRestoreTest {
   @Test
   public void validatorRejectsMissingColumnByName() throws Exception {
     // Declared v4 but provider_id column absent (v3 column reality).
-    File file = buildBackupFixture("validator-missing-col.db", 4,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3, true);
+    File file =
+        buildBackupFixture(
+            "validator-missing-col.db",
+            4,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_V3,
+            true);
     String message = expectValidationFailure(file);
     assertTrue(message, message.contains("sms.provider_id"));
   }
 
   @Test
   public void validatorRejectsMissingUnknownCategoryByName() throws Exception {
-    File file = buildBackupFixture("validator-no-unknown.db", 4,
-        "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
-        false);
+    File file =
+        buildBackupFixture(
+            "validator-no-unknown.db",
+            4,
+            "CREATE TABLE sms (" + SMS_COMMON + SMS_V3_COLUMNS + SMS_TAIL_WITH_PROVIDER,
+            false);
     String message = expectValidationFailure(file);
     assertTrue(message, message.contains("_ID=1"));
   }
@@ -289,14 +311,12 @@ public class BackupRestoreTest {
     File[] external = ctx.getExternalFilesDir(null).listFiles();
     assertNotNull(external);
     for (File file : external) {
-      assertFalse("Unexpected temp residue: " + file,
-          file.getName().endsWith(".tmp"));
+      assertFalse("Unexpected temp residue: " + file, file.getName().endsWith(".tmp"));
     }
     File[] databases = ctx.getDatabasePath("x").getParentFile().listFiles();
     assertNotNull(databases);
     for (File file : databases) {
-      assertFalse("Unexpected temp residue: " + file,
-          file.getName().endsWith(".tmp"));
+      assertFalse("Unexpected temp residue: " + file, file.getName().endsWith(".tmp"));
     }
   }
 }

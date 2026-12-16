@@ -1,21 +1,21 @@
 package in.rahulja.groupingmessages;
 
-import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.os.Bundle;
-import androidx.fragment.app.DialogFragment;
-import androidx.appcompat.widget.PopupMenu;
-import androidx.core.graphics.ColorUtils;
-import androidx.recyclerview.widget.RecyclerView;
 import android.graphics.Color;
+import android.os.Bundle;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.core.graphics.ColorUtils;
+import androidx.fragment.app.DialogFragment;
+import androidx.recyclerview.widget.RecyclerView;
 import in.rahulja.groupingmessages.db.SmsDao;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.vm.AppExecutors;
@@ -55,8 +55,10 @@ class CategoryListItemHolder extends RecyclerView.ViewHolder
     categoryUnreadCountTextView.setText(unreadCountStr);
     try {
       int unreadCount = Integer.parseInt(unreadCountStr);
-      String contentDescription = context.getResources().getQuantityString(
-          R.plurals.unread_messages_count, unreadCount, unreadCount);
+      String contentDescription =
+          context
+              .getResources()
+              .getQuantityString(R.plurals.unread_messages_count, unreadCount, unreadCount);
       categoryUnreadCountTextView.setContentDescription(contentDescription);
     } catch (NumberFormatException e) {
       // ignore
@@ -65,17 +67,18 @@ class CategoryListItemHolder extends RecyclerView.ViewHolder
     categoryReadCountTextView.setText(readCountStr);
     try {
       int readCount = Integer.parseInt(readCountStr);
-      String contentDescription = context.getResources().getQuantityString(
-          R.plurals.read_messages_count, readCount, readCount);
+      String contentDescription =
+          context
+              .getResources()
+              .getQuantityString(R.plurals.read_messages_count, readCount, readCount);
       categoryReadCountTextView.setContentDescription(contentDescription);
     } catch (NumberFormatException e) {
       // ignore
     }
 
     categoryListViewParent.setBackgroundColor(category.getColor());
-    int textColor = ColorUtils.calculateLuminance(category.getColor()) > 0.5
-        ? Color.BLACK
-        : Color.WHITE;
+    int textColor =
+        ColorUtils.calculateLuminance(category.getColor()) > 0.5 ? Color.BLACK : Color.WHITE;
     categoryNameTextView.setTextColor(textColor);
     categoryUnreadCountTextView.setTextColor(textColor);
     categoryReadCountTextView.setTextColor(textColor);
@@ -93,12 +96,13 @@ class CategoryListItemHolder extends RecyclerView.ViewHolder
   public boolean onLongClick(View view) {
     Log.d("GM/catLongClick", "long clicked");
     PopupMenu menu = new PopupMenu(context, view);
-    menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
-      @Override
-      public boolean onMenuItemClick(MenuItem item) {
-        return onCategoryMenuItemClick(item);
-      }
-    });
+    menu.setOnMenuItemClickListener(
+        new PopupMenu.OnMenuItemClickListener() {
+          @Override
+          public boolean onMenuItemClick(MenuItem item) {
+            return onCategoryMenuItemClick(item);
+          }
+        });
     menu.inflate(R.menu.category_long_press_menu);
     menu.show();
     return true;
@@ -120,9 +124,11 @@ class CategoryListItemHolder extends RecyclerView.ViewHolder
     } else if (id == R.id.category_popup_delete_item && category.getId() != UNKNOWN_CATEGORY_ID) {
       ((MainActivity) context).requestDeleteCategory(category.getId());
     } else if (id == R.id.category_popup_delete_item) {
-      Toast.makeText(context,
-          context.getString(R.string.cannot_delete_unknown_category),
-          Toast.LENGTH_SHORT).show();
+      Toast.makeText(
+              context,
+              context.getString(R.string.cannot_delete_unknown_category),
+              Toast.LENGTH_SHORT)
+          .show();
     } else if (id == R.id.category_popup_all_read_item) {
       AppExecutors.disk(() -> {
         SmsDao.setAllCategorySmsAsRead(context, String.valueOf(category.getId()));
@@ -134,22 +140,21 @@ class CategoryListItemHolder extends RecyclerView.ViewHolder
       builder.setTitle(
           context.getString(R.string.delete_all_sms_in_category_title, category.getName()));
       builder.setMessage(R.string.delete_all_sms_warning);
-      builder.setPositiveButton(R.string.yes,
+      builder.setPositiveButton(
+          R.string.yes,
           new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface dialog,
-                int which) {
+            public void onClick(DialogInterface dialog, int which) {
 
               AppExecutors.disk(() -> {
                 SmsDao.deleteAllSmsOfCategoryById(context, category.getId());
-                AppExecutors.main(
-                    () -> ((MainActivity) context).onPostResume());
+                AppExecutors.main(() -> ((MainActivity) context).onPostResume());
               });
             }
           });
-      builder.setNegativeButton(R.string.no,
+      builder.setNegativeButton(
+          R.string.no,
           new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface dialog,
-                int which) {
+            public void onClick(DialogInterface dialog, int which) {
               // do nothing
             }
           });

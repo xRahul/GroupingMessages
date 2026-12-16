@@ -4,15 +4,13 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Bundle;
-import androidx.annotation.NonNull;
-import androidx.fragment.app.DialogFragment;
-import androidx.appcompat.app.AlertDialog;
 import android.view.View;
 import android.widget.EditText;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.DialogFragment;
 
-/**
- * A simple {@link DialogFragment} subclass.
- */
+/** A simple {@link DialogFragment} subclass. */
 public class AddCategoryFragment extends DialogFragment {
 
   // Use this instance of the interface to deliver action events
@@ -28,8 +26,8 @@ public class AddCategoryFragment extends DialogFragment {
       mListener = (AddCategoryDialogListener) context;
     } catch (ClassCastException e) {
       // The activity doesn't implement the interface, throw exception
-      throw new ClassCastException(context.toString()
-          + " must implement AddCategoryDialogListener");
+      throw new ClassCastException(
+          context.toString() + " must implement AddCategoryDialogListener");
     }
   }
 
@@ -45,38 +43,39 @@ public class AddCategoryFragment extends DialogFragment {
     if (mArgs != null && "EDIT".equals(mArgs.getString("ACTION"))) {
       String categoryNameArg = mArgs.getString(DatabaseContract.Category.KEY_NAME);
       int categoryColorArg = mArgs.getInt(DatabaseContract.Category.KEY_COLOR);
-      EditText editTextCategoryName =
-          categoryDialogView.findViewById(R.id.editTextAddCategory);
+      EditText editTextCategoryName = categoryDialogView.findViewById(R.id.editTextAddCategory);
       editTextCategoryName.setText(categoryNameArg);
       com.flask.colorpicker.ColorPickerView colorPickerView =
-          categoryDialogView.findViewById(
-              R.id.pick_category_color);
+          categoryDialogView.findViewById(R.id.pick_category_color);
       colorPickerView.setColor(categoryColorArg, true);
       positiveButton = R.string.edit;
     }
 
     builder.setTitle(R.string.add_category_dialog_title);
 
-    builder.setView(categoryDialogView)
+    builder
+        .setView(categoryDialogView)
         // Add action buttons
-        .setPositiveButton(positiveButton, new DialogInterface.OnClickListener() {
-          @Override
-          public void onClick(DialogInterface dialog, int id) {
-            mListener.onDialogPositiveClick(AddCategoryFragment.this, mArgs);
-          }
-        })
-        .setNegativeButton(R.string.cancel, new DialogInterface.OnClickListener() {
-          public void onClick(DialogInterface dialog, int id) {
-            mListener.onDialogNegativeClick(AddCategoryFragment.this, mArgs);
-          }
-        });
+        .setPositiveButton(
+            positiveButton,
+            new DialogInterface.OnClickListener() {
+              @Override
+              public void onClick(DialogInterface dialog, int id) {
+                mListener.onDialogPositiveClick(AddCategoryFragment.this, mArgs);
+              }
+            })
+        .setNegativeButton(
+            R.string.cancel,
+            new DialogInterface.OnClickListener() {
+              public void onClick(DialogInterface dialog, int id) {
+                mListener.onDialogNegativeClick(AddCategoryFragment.this, mArgs);
+              }
+            });
 
     return builder.create();
   }
 
-  /**
-   * interface that can be called by the parent activity
-   */
+  /** interface that can be called by the parent activity */
   public interface AddCategoryDialogListener {
     void onDialogPositiveClick(DialogFragment dialog, Bundle bundle);
 

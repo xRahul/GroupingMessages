@@ -15,13 +15,12 @@ public final class ConfigDao {
   private static final String TAG = "GM/ConfigDao";
   private static final String EQUALS_QUESTION = " = ? ";
 
-  private ConfigDao() {
-  }
+  private ConfigDao() {}
 
   public static String getValue(Context context, String key) {
 
     String selection = DatabaseContract.Config.KEY_NAME + EQUALS_QUESTION;
-    String[] selectionArgs = { key };
+    String[] selectionArgs = {key};
 
     List<ConfigEntry> entries = query(context, selection, selectionArgs);
 
@@ -57,31 +56,31 @@ public final class ConfigDao {
       values.put(DatabaseContract.Config.KEY_NAME, key);
       resultId = db.insert(DatabaseContract.Config.TABLE_NAME, null, values);
     } else {
-      resultId = db.update(
-          DatabaseContract.Config.TABLE_NAME,
-          values,
-          DatabaseContract.Config.KEY_NAME + " = ?",
-          new String[] { key }
-      );
+      resultId =
+          db.update(
+              DatabaseContract.Config.TABLE_NAME,
+              values,
+              DatabaseContract.Config.KEY_NAME + " = ?",
+              new String[] {key});
     }
     Log.i(TAG, "Result Id: " + resultId);
   }
 
-  private static List<ConfigEntry> query(Context context, String selection,
-      String[] selectionArgs) {
+  private static List<ConfigEntry> query(
+      Context context, String selection, String[] selectionArgs) {
 
     List<ConfigEntry> entries = new ArrayList<>();
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Config.TABLE_NAME,
-        DatabaseContract.Config.KEY_ARRAY,
-        selection,
-        selectionArgs,
-        null,
-        null,
-        DatabaseContract.Config.DEFAULT_SORT_ORDER
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Config.TABLE_NAME,
+            DatabaseContract.Config.KEY_ARRAY,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            DatabaseContract.Config.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
         entries.add(ConfigEntry.fromCursor(cursor));
       }

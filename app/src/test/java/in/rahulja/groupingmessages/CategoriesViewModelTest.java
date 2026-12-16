@@ -11,8 +11,8 @@ import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
-import android.net.Uri;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Looper;
 import in.rahulja.groupingmessages.db.AppDatabase;
 import in.rahulja.groupingmessages.db.CategoryDao;
@@ -53,8 +53,7 @@ public class CategoriesViewModelTest {
     // Robolectric keeps static state across tests of a class while giving each
     // test a fresh data dir; drop the helper singleton so the next open binds
     // to this test's own database file instead of a previous test's
-    java.lang.reflect.Field f =
-        DatabaseHelper.class.getDeclaredField("sInstance");
+    java.lang.reflect.Field f = DatabaseHelper.class.getDeclaredField("sInstance");
     f.setAccessible(true);
     DatabaseHelper inst = (DatabaseHelper) f.get(null);
     if (inst != null) {
@@ -114,10 +113,9 @@ public class CategoriesViewModelTest {
   @Test
   public void refreshJoinsSmsCountsPerCategory() throws InterruptedException {
     long newsId = CategoryDao.insert(ctx, "News");
-    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(
-        smsMap(1000L, "unread one", newsId)));
-    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(
-        smsMap(2000L, "read one", newsId)));
+    SmsDao.storeTrainedInboxSms(
+        ctx, Collections.singletonList(smsMap(1000L, "unread one", newsId)));
+    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(smsMap(2000L, "read one", newsId)));
     SmsDao.setAllCategorySmsAsRead(ctx, String.valueOf(newsId));
 
     viewModel.refresh();
@@ -131,8 +129,7 @@ public class CategoriesViewModelTest {
   }
 
   @Test
-  public void refreshExcludesHiddenCategoriesLikeLegacyVisibleList()
-      throws InterruptedException {
+  public void refreshExcludesHiddenCategoriesLikeLegacyVisibleList() throws InterruptedException {
     long tempId = CategoryDao.insert(ctx, "Temporary");
     CategoryDao.deleteCategory(ctx, tempId);
 
@@ -173,8 +170,10 @@ public class CategoriesViewModelTest {
     // Category names have no UNIQUE constraint; a BEFORE INSERT trigger with
     // RAISE(ABORT) makes db.insert return -1, so CategoryDao.addCategory
     // returns false without throwing (the silent path).
-    AppDatabase.get(ctx).execSQL("CREATE TRIGGER fail_cat_insert BEFORE INSERT ON category "
-        + "BEGIN SELECT RAISE(ABORT, 'forced insert failure'); END");
+    AppDatabase.get(ctx)
+        .execSQL(
+            "CREATE TRIGGER fail_cat_insert BEFORE INSERT ON category "
+                + "BEGIN SELECT RAISE(ABORT, 'forced insert failure'); END");
 
     viewModel.addCategory("News", Color.RED);
     runPendingWorkToCompletion();
@@ -186,11 +185,9 @@ public class CategoriesViewModelTest {
   }
 
   @Test
-  public void deleteCategoryRemovesFromListAndCascadesSmsToUnknown()
-      throws InterruptedException {
+  public void deleteCategoryRemovesFromListAndCascadesSmsToUnknown() throws InterruptedException {
     long newsId = CategoryDao.insert(ctx, "News");
-    SmsDao.storeTrainedInboxSms(ctx,
-        Collections.singletonList(smsMap(123456L, "hello", newsId)));
+    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(smsMap(123456L, "hello", newsId)));
     assertEquals(1, CategoryDao.getCountPerCategory(ctx, newsId));
 
     viewModel.deleteCategory(newsId);
@@ -216,8 +213,10 @@ public class CategoriesViewModelTest {
     sms.put(DatabaseContract.Sms.KEY_SIM_SCORE, "0.9");
     SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(sms));
     // Second-step failure: hide the category after SMS were reassigned.
-    AppDatabase.get(ctx).execSQL("CREATE TRIGGER fail_cat_update BEFORE UPDATE ON category "
-        + "BEGIN SELECT RAISE(ABORT, 'forced category hide failure'); END");
+    AppDatabase.get(ctx)
+        .execSQL(
+            "CREATE TRIGGER fail_cat_update BEFORE UPDATE ON category "
+                + "BEGIN SELECT RAISE(ABORT, 'forced category hide failure'); END");
 
     viewModel.deleteCategory(newsId);
     runPendingWorkToCompletion();
@@ -239,11 +238,9 @@ public class CategoriesViewModelTest {
   }
 
   @Test
-  public void queuedDeleteCallbackShowsDeleteEffectThenImportWinsFinalDb()
-      throws Exception {
+  public void queuedDeleteCallbackShowsDeleteEffectThenImportWinsFinalDb() throws Exception {
     long newsId = CategoryDao.insert(ctx, "News");
-    SmsDao.storeTrainedInboxSms(ctx,
-        Collections.singletonList(smsMap(123456L, "hello", newsId)));
+    SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(smsMap(123456L, "hello", newsId)));
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     DatabaseBackup.exportTo(ctx, out);
     AppDatabase.get(ctx);
@@ -265,15 +262,16 @@ public class CategoriesViewModelTest {
     // Task 1 (delete) and task 2 (import) both queued on the single disk
     // thread while it is blocked; FIFO submission order serializes them.
     viewModel.deleteCategory(newsId);
-    java.util.List<Throwable> importErrors =
-        Collections.synchronizedList(new ArrayList<>());
-    AppExecutors.disk(() -> {
-      try {
-        DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(payload));
-      } catch (IOException e) {
-        throw new RuntimeException(e);
-      }
-    }, importErrors::add);
+    java.util.List<Throwable> importErrors = Collections.synchronizedList(new ArrayList<>());
+    AppExecutors.disk(
+        () -> {
+          try {
+            DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(payload));
+          } catch (IOException e) {
+            throw new RuntimeException(e);
+          }
+        },
+        importErrors::add);
     releaseBlocker.countDown();
     runPendingWorkToCompletion();
     runPendingWorkToCompletion();
@@ -297,7 +295,8 @@ public class CategoriesViewModelTest {
       }
     }
     assertTrue(newsVisible);
-    assertEquals(String.valueOf(newsId),
+    assertEquals(
+        String.valueOf(newsId),
         SmsDao.getAll(ctx).get(0).get(DatabaseContract.Sms.KEY_CATEGORY_ID));
   }
 
@@ -305,15 +304,36 @@ public class CategoriesViewModelTest {
   // VM must still post a completion on main (count 0) so MainActivity hides its
   // spinner — see MainActivityPermissionTest#revokedPermissionSyncHidesSpinner.
   public static class ThrowingSmsProvider extends ContentProvider {
-    @Override public boolean onCreate() { return true; }
-    @Override public Cursor query(Uri uri, String[] projection, String selection,
-        String[] selectionArgs, String sortOrder) {
+    @Override
+    public boolean onCreate() {
+      return true;
+    }
+
+    @Override
+    public Cursor query(
+        Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
       throw new SecurityException("permission revoked in test");
     }
-    @Override public String getType(Uri uri) { return null; }
-    @Override public Uri insert(Uri uri, ContentValues values) { return null; }
-    @Override public int delete(Uri uri, String selection, String[] selectionArgs) { return 0; }
-    @Override public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) { return 0; }
+
+    @Override
+    public String getType(Uri uri) {
+      return null;
+    }
+
+    @Override
+    public Uri insert(Uri uri, ContentValues values) {
+      return null;
+    }
+
+    @Override
+    public int delete(Uri uri, String selection, String[] selectionArgs) {
+      return 0;
+    }
+
+    @Override
+    public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
+      return 0;
+    }
   }
 
   @Test

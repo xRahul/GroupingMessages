@@ -16,9 +16,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * Task 10 allowlist seams: code-constant endpoint/redirect allowlist enforced
- * inside {@code resolveRedirect} (manual hop) and on the initial endpoint.
- * Recorded endpoint (Task 1): https://github.com/xRahul/GroupingMessages/releases/latest
+ * Task 10 allowlist seams: code-constant endpoint/redirect allowlist enforced inside {@code
+ * resolveRedirect} (manual hop) and on the initial endpoint. Recorded endpoint (Task 1):
+ * https://github.com/xRahul/GroupingMessages/releases/latest
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -39,30 +39,36 @@ public class SettingsViewModelTest {
   public void allowlistConstantsMatchRecordedEndpoint() {
     assertEquals("https", SettingsViewModel.ALLOWED_REDIRECT_SCHEME);
     assertEquals("github.com", SettingsViewModel.ALLOWED_REDIRECT_HOST);
-    assertEquals("/xRahul/GroupingMessages/releases/tag/",
-        SettingsViewModel.ALLOWED_REDIRECT_PATH_PREFIX);
-    assertEquals("/xRahul/GroupingMessages/releases/latest",
-        SettingsViewModel.ALLOWED_UPDATE_ENDPOINT_PATH);
+    assertEquals(
+        "/xRahul/GroupingMessages/releases/tag/", SettingsViewModel.ALLOWED_REDIRECT_PATH_PREFIX);
+    assertEquals(
+        "/xRahul/GroupingMessages/releases/latest", SettingsViewModel.ALLOWED_UPDATE_ENDPOINT_PATH);
   }
 
   @Test
   public void recordedInitialEndpointIsAllowed() {
-    assertTrue(SettingsViewModel.isAllowedUpdateEndpoint(
-        "https://github.com/xRahul/GroupingMessages/releases/latest"));
+    assertTrue(
+        SettingsViewModel.isAllowedUpdateEndpoint(
+            "https://github.com/xRahul/GroupingMessages/releases/latest"));
   }
 
   @Test
   public void nonRecordedInitialEndpointsAreRejected() {
-    assertFalse(SettingsViewModel.isAllowedUpdateEndpoint(
-        "http://github.com/xRahul/GroupingMessages/releases/latest"));
-    assertFalse(SettingsViewModel.isAllowedUpdateEndpoint(
-        "https://evil.example/xRahul/GroupingMessages/releases/latest"));
-    assertFalse(SettingsViewModel.isAllowedUpdateEndpoint(
-        "https://github.com:8443/xRahul/GroupingMessages/releases/latest"));
-    assertFalse(SettingsViewModel.isAllowedUpdateEndpoint(
-        "https://user@github.com/xRahul/GroupingMessages/releases/latest"));
-    assertFalse(SettingsViewModel.isAllowedUpdateEndpoint(
-        "https://github.com/xRahul/GroupingMessages/releases/tag/v1.0.0"));
+    assertFalse(
+        SettingsViewModel.isAllowedUpdateEndpoint(
+            "http://github.com/xRahul/GroupingMessages/releases/latest"));
+    assertFalse(
+        SettingsViewModel.isAllowedUpdateEndpoint(
+            "https://evil.example/xRahul/GroupingMessages/releases/latest"));
+    assertFalse(
+        SettingsViewModel.isAllowedUpdateEndpoint(
+            "https://github.com:8443/xRahul/GroupingMessages/releases/latest"));
+    assertFalse(
+        SettingsViewModel.isAllowedUpdateEndpoint(
+            "https://user@github.com/xRahul/GroupingMessages/releases/latest"));
+    assertFalse(
+        SettingsViewModel.isAllowedUpdateEndpoint(
+            "https://github.com/xRahul/GroupingMessages/releases/tag/v1.0.0"));
     assertFalse(SettingsViewModel.isAllowedUpdateEndpoint(null));
   }
 
@@ -114,9 +120,11 @@ public class SettingsViewModelTest {
 
   @Test
   public void trustedReleaseUrlRejectsEmptyTag() {
-    assertFalse(SettingsViewModel.isTrustedReleaseUrl(
-        "https://github.com/xRahul/GroupingMessages/releases/tag/"));
-    assertTrue(SettingsViewModel.isTrustedReleaseUrl(
-        "https://github.com/xRahul/GroupingMessages/releases/tag/v1.0.0"));
+    assertFalse(
+        SettingsViewModel.isTrustedReleaseUrl(
+            "https://github.com/xRahul/GroupingMessages/releases/tag/"));
+    assertTrue(
+        SettingsViewModel.isTrustedReleaseUrl(
+            "https://github.com/xRahul/GroupingMessages/releases/tag/v1.0.0"));
   }
 }

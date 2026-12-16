@@ -34,10 +34,9 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * Task 10 visible swipe equivalents: overflow Delete/Undo and long-press row
- * Delete/Undo/Select dispatch the same durable path as a swipe
- * ({@code SmsListViewModel.swipeDelete} via {@code onSmsRemovedByUser} /
- * {@code restorePendingUndo}), never a parallel delete path.
+ * Task 10 visible swipe equivalents: overflow Delete/Undo and long-press row Delete/Undo/Select
+ * dispatch the same durable path as a swipe ({@code SmsListViewModel.swipeDelete} via {@code
+ * onSmsRemovedByUser} / {@code restorePendingUndo}), never a parallel delete path.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -62,8 +61,13 @@ public class SmsActivityVisibleDeleteTest {
 
     Intent intent = new Intent(application, SmsActivity.class);
     intent.putExtra(SmsActivity.CATEGORY_ID, String.valueOf(SmsListViewModel.ALL_CATEGORIES));
-    activity = Robolectric.buildActivity(SmsActivity.class, intent)
-        .create().start().resume().visible().get();
+    activity =
+        Robolectric.buildActivity(SmsActivity.class, intent)
+            .create()
+            .start()
+            .resume()
+            .visible()
+            .get();
     viewModel = new ViewModelProvider(activity).get(SmsListViewModel.class);
   }
 
@@ -96,7 +100,11 @@ public class SmsActivityVisibleDeleteTest {
             Long.parseLong(row.get(DatabaseContract.Sms._ID)),
             Long.parseLong(row.get(DatabaseContract.Sms.KEY_CATEGORY_ID)),
             Long.parseLong(row.get(DatabaseContract.Sms.KEY_DATE)),
-            1, 0, row.get(DatabaseContract.Sms.KEY_ADDRESS), body, 0L);
+            1,
+            0,
+            row.get(DatabaseContract.Sms.KEY_ADDRESS),
+            body,
+            0L);
       }
     }
     throw new IllegalStateException("sms not stored: " + body);
@@ -119,8 +127,7 @@ public class SmsActivityVisibleDeleteTest {
         throw new AssertionError(e);
       }
       if (adapter != null
-          && ((androidx.recyclerview.widget.RecyclerView.Adapter<?>) adapter)
-              .getItemCount() > 0) {
+          && ((androidx.recyclerview.widget.RecyclerView.Adapter<?>) adapter).getItemCount() > 0) {
         return;
       }
       Thread.sleep(20);
@@ -147,8 +154,7 @@ public class SmsActivityVisibleDeleteTest {
     assertNotNull(undo);
 
     activity.onPrepareOptionsMenu(menu);
-    assertFalse("undo overflow item must hide while no snapshot lives",
-        undo.isVisible());
+    assertFalse("undo overflow item must hide while no snapshot lives", undo.isVisible());
   }
 
   @Test
@@ -169,8 +175,7 @@ public class SmsActivityVisibleDeleteTest {
     assertTrue(activity.onOptionsItemSelected(delete));
     drainDisk();
 
-    assertTrue("overflow delete must store a live M5 undo snapshot",
-        viewModel.hasLiveUndo());
+    assertTrue("overflow delete must store a live M5 undo snapshot", viewModel.hasLiveUndo());
     assertFalse(storedContainsBody("overflow visible delete"));
 
     activity.onPrepareOptionsMenu(menu);
@@ -218,8 +223,7 @@ public class SmsActivityVisibleDeleteTest {
     assertTrue(activity.onOptionsItemSelected(menu.findItem(R.id.action_sms_delete)));
     drainDisk();
 
-    assertFalse("overflow delete must hit the touched row",
-        storedContainsBody("oldest body"));
+    assertFalse("overflow delete must hit the touched row", storedContainsBody("oldest body"));
     assertTrue(storedContainsBody("middle body"));
     assertTrue(storedContainsBody("newest body"));
   }
@@ -238,12 +242,11 @@ public class SmsActivityVisibleDeleteTest {
     activity.onCreateOptionsMenu(menu);
     activity.onPrepareOptionsMenu(menu);
     MenuItem delete = menu.findItem(R.id.action_sms_delete);
-    assertFalse("delete must be disabled until a row is touched/focused",
-        delete.isEnabled());
+    assertFalse("delete must be disabled until a row is touched/focused", delete.isEnabled());
     assertTrue(activity.onOptionsItemSelected(delete));
     drainDisk();
-    assertTrue("no-focus overflow delete must not delete anything",
-        storedContainsBody("untouched body"));
+    assertTrue(
+        "no-focus overflow delete must not delete anything", storedContainsBody("untouched body"));
     assertFalse(viewModel.hasLiveUndo());
 
     // Overflow Undo is unaffected by focus: a swipe-path delete still undoes.

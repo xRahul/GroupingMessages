@@ -41,8 +41,10 @@ public class TrainSmsChunkedTest {
       f.set(null, null);
     }
     AppDatabase.get(ctx);
-    AppDatabase.get(ctx).execSQL("INSERT OR IGNORE INTO category (_id, name, color, visibility)"
-        + " VALUES (2, 'Bank', '-16711936', 1)");
+    AppDatabase.get(ctx)
+        .execSQL(
+            "INSERT OR IGNORE INTO category (_id, name, color, visibility)"
+                + " VALUES (2, 'Bank', '-16711936', 1)");
 
     Map<String, String> exemplar = smsMap(1000L, EXEMPLAR, CATEGORY_ID);
     SmsDao.storeTrainedInboxSms(ctx, Collections.singletonList(exemplar));
@@ -74,8 +76,9 @@ public class TrainSmsChunkedTest {
   private static List<Sms> reviewQueue(int count) {
     List<Sms> queue = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      queue.add(new Sms(9000L + i, 1L, 9000L + i, 1, 0, "+15550000000",
-          EXEMPLAR + " variant" + i, 0L, 0.0f));
+      queue.add(
+          new Sms(
+              9000L + i, 1L, 9000L + i, 1, 0, "+15550000000", EXEMPLAR + " variant" + i, 0L, 0.0f));
     }
     return queue;
   }
@@ -87,13 +90,17 @@ public class TrainSmsChunkedTest {
     List<Integer> cumulativeAtCallback = new ArrayList<>();
     Map<Long, TrainSms.Suggestion> union = new LinkedHashMap<>();
 
-    TrainSms.suggestCategoriesChunked(ctx, reviewQueue(5), 2, (chunk, last) -> {
-      chunkSizes.add(chunk.size());
-      lastFlags.add(last);
-      union.putAll(chunk);
-      cumulativeAtCallback.add(union.size());
-      return true;
-    });
+    TrainSms.suggestCategoriesChunked(
+        ctx,
+        reviewQueue(5),
+        2,
+        (chunk, last) -> {
+          chunkSizes.add(chunk.size());
+          lastFlags.add(last);
+          union.putAll(chunk);
+          cumulativeAtCallback.add(union.size());
+          return true;
+        });
 
     assertEquals(Arrays.asList(2, 2, 1), chunkSizes);
     assertEquals(Arrays.asList(false, false, true), lastFlags);
@@ -109,13 +116,16 @@ public class TrainSmsChunkedTest {
 
   @Test
   public void chunkedSuggestUnionMatchesUnchunkedSuggest() {
-    Map<Long, TrainSms.Suggestion> unchunked =
-        TrainSms.suggestCategories(ctx, reviewQueue(5));
+    Map<Long, TrainSms.Suggestion> unchunked = TrainSms.suggestCategories(ctx, reviewQueue(5));
     Map<Long, TrainSms.Suggestion> union = new LinkedHashMap<>();
-    TrainSms.suggestCategoriesChunked(ctx, reviewQueue(5), 2, (chunk, last) -> {
-      union.putAll(chunk);
-      return true;
-    });
+    TrainSms.suggestCategoriesChunked(
+        ctx,
+        reviewQueue(5),
+        2,
+        (chunk, last) -> {
+          union.putAll(chunk);
+          return true;
+        });
 
     assertEquals(unchunked.keySet(), union.keySet());
     for (Long id : unchunked.keySet()) {
@@ -127,10 +137,14 @@ public class TrainSmsChunkedTest {
   @Test
   public void chunkedSuggestStopsWhenListenerReturnsFalse() {
     List<Integer> callbacks = new ArrayList<>();
-    TrainSms.suggestCategoriesChunked(ctx, reviewQueue(5), 2, (chunk, last) -> {
-      callbacks.add(chunk.size());
-      return false;
-    });
+    TrainSms.suggestCategoriesChunked(
+        ctx,
+        reviewQueue(5),
+        2,
+        (chunk, last) -> {
+          callbacks.add(chunk.size());
+          return false;
+        });
     assertEquals(Collections.singletonList(2), callbacks);
   }
 
@@ -138,11 +152,15 @@ public class TrainSmsChunkedTest {
   public void chunkedSuggestEmptyQueueDeliversSingleEmptyLastChunk() {
     List<Integer> chunkSizes = new ArrayList<>();
     List<Boolean> lastFlags = new ArrayList<>();
-    TrainSms.suggestCategoriesChunked(ctx, Collections.emptyList(), 2, (chunk, last) -> {
-      chunkSizes.add(chunk.size());
-      lastFlags.add(last);
-      return true;
-    });
+    TrainSms.suggestCategoriesChunked(
+        ctx,
+        Collections.emptyList(),
+        2,
+        (chunk, last) -> {
+          chunkSizes.add(chunk.size());
+          lastFlags.add(last);
+          return true;
+        });
     assertEquals(Collections.singletonList(0), chunkSizes);
     assertEquals(Collections.singletonList(true), lastFlags);
   }

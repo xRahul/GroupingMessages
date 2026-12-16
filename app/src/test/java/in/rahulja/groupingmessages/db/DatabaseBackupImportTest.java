@@ -75,7 +75,8 @@ public class DatabaseBackupImportTest {
     File[] files = dir.listFiles();
     assertNotNull(files);
     for (File file : files) {
-      assertFalse("Unexpected temp residue: " + file,
+      assertFalse(
+          "Unexpected temp residue: " + file,
           file.getName().contains(".import.tmp")
               || file.getName().contains(".import.plain.tmp")
               || file.getName().endsWith(".tmp"));
@@ -106,8 +107,10 @@ public class DatabaseBackupImportTest {
   }
 
   private static long pageCountOf(byte[] dbBytes) {
-    return ((dbBytes[28] & 0xFFL) << 24) | ((dbBytes[29] & 0xFFL) << 16)
-        | ((dbBytes[30] & 0xFFL) << 8) | (dbBytes[31] & 0xFFL);
+    return ((dbBytes[28] & 0xFFL) << 24)
+        | ((dbBytes[29] & 0xFFL) << 16)
+        | ((dbBytes[30] & 0xFFL) << 8)
+        | (dbBytes[31] & 0xFFL);
   }
 
   /** Independent legacy GMBK1 builder (1000 iterations, fixed salt/IV). */
@@ -124,14 +127,14 @@ public class DatabaseBackupImportTest {
     PBEKeySpec spec = new PBEKeySpec(passphrase, salt, iterations, 256);
     byte[] keyBytes;
     try {
-      keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-          .generateSecret(spec).getEncoded();
+      keyBytes =
+          SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
     } finally {
       spec.clearPassword();
     }
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-    cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(keyBytes, "AES"),
-        new GCMParameterSpec(128, iv));
+    cipher.init(
+        Cipher.ENCRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new GCMParameterSpec(128, iv));
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     out.write(new byte[] {'G', 'M', 'B', 'K', '1'});
     out.write((iterations >>> 24) & 0xFF);
@@ -258,8 +261,8 @@ public class DatabaseBackupImportTest {
           + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
           + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
 
-  private File buildStandaloneDbFile(String name, boolean walMode, String probeValue,
-      boolean pad22MiB) throws Exception {
+  private File buildStandaloneDbFile(
+      String name, boolean walMode, String probeValue, boolean pad22MiB) throws Exception {
     File file = new File(ctx.getExternalFilesDir(null), name);
     if (file.exists()) {
       assertTrue(file.delete());
@@ -267,25 +270,27 @@ public class DatabaseBackupImportTest {
     try (FileOutputStreamTouch touch = new FileOutputStreamTouch(file)) {
       // empty file is a valid new SQLite database on open
     }
-    SQLiteDatabase db = SQLiteDatabase.openDatabase(
-        file.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+    SQLiteDatabase db =
+        SQLiteDatabase.openDatabase(file.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
     if (walMode) {
       try (Cursor pragma = db.rawQuery("PRAGMA journal_mode=WAL", null)) {
         pragma.moveToFirst();
       }
     }
-    db.execSQL("CREATE TABLE config (_id INTEGER PRIMARY KEY, name TEXT not null unique,"
-        + " value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
-        + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
-    db.execSQL("CREATE TABLE category (_id INTEGER PRIMARY KEY, name TEXT, color TEXT,"
-        + " visibility INTEGER DEFAULT 1,"
-        + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
-        + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+    db.execSQL(
+        "CREATE TABLE config (_id INTEGER PRIMARY KEY, name TEXT not null unique,"
+            + " value TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+            + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+    db.execSQL(
+        "CREATE TABLE category (_id INTEGER PRIMARY KEY, name TEXT, color TEXT,"
+            + " visibility INTEGER DEFAULT 1,"
+            + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+            + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
     db.execSQL(SMS_CREATE_V4);
-    db.execSQL("INSERT INTO category (_id, name, color, visibility)"
-        + " VALUES (1, 'Unknown', '-1', 1)");
-    db.execSQL("INSERT INTO config (name, value) VALUES (?, ?)",
-        new Object[] {PROBE_KEY, probeValue});
+    db.execSQL(
+        "INSERT INTO category (_id, name, color, visibility)" + " VALUES (1, 'Unknown', '-1', 1)");
+    db.execSQL(
+        "INSERT INTO config (name, value) VALUES (?, ?)", new Object[] {PROBE_KEY, probeValue});
     if (pad22MiB) {
       db.execSQL("CREATE TABLE pad (x BLOB)");
       db.execSQL("INSERT INTO pad VALUES (zeroblob(23068672))");
@@ -345,8 +350,8 @@ public class DatabaseBackupImportTest {
     ConfigDao.put(ctx, PROBE_KEY, "live");
     byte[] encrypted = exportEncryptedBytes(PASS);
     try {
-      DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(encrypted),
-          "wrong passphrase".toCharArray());
+      DatabaseBackup.importFrom(
+          ctx, new ByteArrayInputStream(encrypted), "wrong passphrase".toCharArray());
       fail("wrong passphrase should be rejected");
     } catch (IOException expected) {
       String message = lower(expected.getMessage());
@@ -365,8 +370,7 @@ public class DatabaseBackupImportTest {
       DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(encrypted), null);
       fail("encrypted backup without passphrase should abort");
     } catch (IOException expected) {
-      assertTrue(lower(expected.getMessage()),
-          lower(expected.getMessage()).contains("passphrase"));
+      assertTrue(lower(expected.getMessage()), lower(expected.getMessage()).contains("passphrase"));
     }
     assertLiveProbe("live");
     assertNoImportTemps();
@@ -392,9 +396,10 @@ public class DatabaseBackupImportTest {
   @Test
   public void legacyScratchHeaderMismatchRejectedPreInstall() throws Exception {
     ConfigDao.put(ctx, PROBE_KEY, "live");
-    byte[] garbage = buildLegacyGmbk1(
-        "this is not a sqlite database at all, padded out".getBytes(StandardCharsets.UTF_8),
-        PASS);
+    byte[] garbage =
+        buildLegacyGmbk1(
+            "this is not a sqlite database at all, padded out".getBytes(StandardCharsets.UTF_8),
+            PASS);
     try {
       DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(garbage), PASS);
       fail("decrypted scratch with bad header should be rejected pre-install");
@@ -433,10 +438,10 @@ public class DatabaseBackupImportTest {
       DatabaseBackup.importFrom(ctx, stream, null);
       fail("oversized stream should abort mid-copy");
     } catch (IOException expected) {
-      assertTrue(lower(expected.getMessage()),
-          lower(expected.getMessage()).contains("exceed"));
+      assertTrue(lower(expected.getMessage()), lower(expected.getMessage()).contains("exceed"));
     }
-    assertTrue("served " + stream.served() + " must stop near bound " + bound,
+    assertTrue(
+        "served " + stream.served() + " must stop near bound " + bound,
         stream.served() <= bound + 1024 * 1024);
     assertLiveProbe("live");
     assertNoImportTemps();
@@ -454,7 +459,8 @@ public class DatabaseBackupImportTest {
     } catch (IOException expected) {
       // aborted at peek
     }
-    assertTrue("served " + garbageStream.served() + " must stop at 100-byte peek",
+    assertTrue(
+        "served " + garbageStream.served() + " must stop at 100-byte peek",
         garbageStream.served() <= 100);
     assertLiveProbe("live");
     assertNoImportTemps();
@@ -473,7 +479,8 @@ public class DatabaseBackupImportTest {
     } catch (IOException expected) {
       // aborted at peek
     }
-    assertTrue("served " + badPageStream.served() + " must stop at 100-byte peek",
+    assertTrue(
+        "served " + badPageStream.served() + " must stop at 100-byte peek",
         badPageStream.served() <= 100);
     assertLiveProbe("live");
     assertNoImportTemps();
@@ -486,13 +493,14 @@ public class DatabaseBackupImportTest {
     byte[] walBytes = Files.readAllBytes(walFile.toPath());
     File candidate = new File(liveDb().getPath() + ".import.tmp");
     SQLiteDatabase[] holderDb = new SQLiteDatabase[1];
-    Runnable holdReader = () -> {
-      SQLiteDatabase db = SQLiteDatabase.openDatabase(
-          candidate.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
-      db.execSQL("BEGIN EXCLUSIVE");
-      db.execSQL("INSERT INTO config (name, value) VALUES ('hook_lock', '1')");
-      holderDb[0] = db;
-    };
+    Runnable holdReader =
+        () -> {
+          SQLiteDatabase db =
+              SQLiteDatabase.openDatabase(candidate.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+          db.execSQL("BEGIN EXCLUSIVE");
+          db.execSQL("INSERT INTO config (name, value) VALUES ('hook_lock', '1')");
+          holderDb[0] = db;
+        };
     try {
       DatabaseBackup.importFrom(
           ctx, new EofHookStream(new ByteArrayInputStream(walBytes), holdReader), null);
@@ -502,9 +510,11 @@ public class DatabaseBackupImportTest {
       // first (readonly validate or wal_checkpoint); checkpoint-busy itself
       // is pinned by checkpointCandidateBusyAbortsThenSucceedsAfterReaderRelease.
       String message = lower(expected.getMessage());
-      assertTrue(message, message.contains("busy")
-          || message.contains("wal_checkpoint")
-          || message.contains("valid sqlite"));
+      assertTrue(
+          message,
+          message.contains("busy")
+              || message.contains("wal_checkpoint")
+              || message.contains("valid sqlite"));
     } finally {
       if (holderDb[0] != null) {
         try {
@@ -527,7 +537,8 @@ public class DatabaseBackupImportTest {
   @Test
   public void freshInstallLargeLegacyPassesFreeSpaceGuard() throws Exception {
     File large = buildStandaloneDbFile("large-legacy.db", false, "large-probe", true);
-    assertTrue("fixture must exceed the 16MiB base bound: " + large.length(),
+    assertTrue(
+        "fixture must exceed the 16MiB base bound: " + large.length(),
         large.length() > 16L * 1024 * 1024);
     // Fresh install: no live database file at all.
     AppDatabase.close(ctx);
@@ -571,8 +582,8 @@ public class DatabaseBackupImportTest {
   @Test
   public void checkpointCandidateBusyAbortsThenSucceedsAfterReaderRelease() throws Exception {
     File walFile = buildStandaloneDbFile("wal-checkpoint.db", true, "candidate", false);
-    SQLiteDatabase reader = SQLiteDatabase.openDatabase(
-        walFile.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+    SQLiteDatabase reader =
+        SQLiteDatabase.openDatabase(walFile.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
     reader.execSQL("BEGIN EXCLUSIVE");
     reader.execSQL("INSERT INTO config (name, value) VALUES ('hook_lock', '1')");
     try {
@@ -614,10 +625,8 @@ public class DatabaseBackupImportTest {
     private final ByteArrayInputStream delegate;
     private long served;
     private boolean blockedOnce;
-    final java.util.concurrent.CountDownLatch blocked =
-        new java.util.concurrent.CountDownLatch(1);
-    final java.util.concurrent.CountDownLatch release =
-        new java.util.concurrent.CountDownLatch(1);
+    final java.util.concurrent.CountDownLatch blocked = new java.util.concurrent.CountDownLatch(1);
+    final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
 
     BlockingStream(byte[] data) {
       delegate = new ByteArrayInputStream(data);
@@ -657,36 +666,37 @@ public class DatabaseBackupImportTest {
     ConfigDao.put(ctx, PROBE_KEY, "imported-value");
     byte[] plain = exportPlainBytes();
     ConfigDao.put(ctx, PROBE_KEY, "live");
-    java.lang.reflect.Field swept =
-        AppDatabase.class.getDeclaredField("importOrphanSweepDone");
+    java.lang.reflect.Field swept = AppDatabase.class.getDeclaredField("importOrphanSweepDone");
     swept.setAccessible(true);
     swept.setBoolean(null, false);
 
     BlockingStream stream = new BlockingStream(plain);
     java.util.concurrent.atomic.AtomicReference<Throwable> importError =
         new java.util.concurrent.atomic.AtomicReference<>();
-    Thread importer = new Thread(() -> {
-      try {
-        DatabaseBackup.importFrom(ctx, stream, null);
-      } catch (Throwable t) {
-        importError.set(t);
-      }
-    });
+    Thread importer =
+        new Thread(() -> {
+          try {
+            DatabaseBackup.importFrom(ctx, stream, null);
+          } catch (Throwable t) {
+            importError.set(t);
+          }
+        });
     importer.start();
-    assertTrue("import copy should reach its blocking read",
+    assertTrue(
+        "import copy should reach its blocking read",
         stream.blocked.await(10, java.util.concurrent.TimeUnit.SECONDS));
 
-    java.util.concurrent.CountDownLatch getterDone =
-        new java.util.concurrent.CountDownLatch(1);
-    Thread getter = new Thread(() -> {
-      try {
-        AppDatabase.get(ctx);
-      } catch (Throwable ignored) {
-        // completion, not the getter result, is what the release below waits on
-      } finally {
-        getterDone.countDown();
-      }
-    });
+    java.util.concurrent.CountDownLatch getterDone = new java.util.concurrent.CountDownLatch(1);
+    Thread getter =
+        new Thread(() -> {
+          try {
+            AppDatabase.get(ctx);
+          } catch (Throwable ignored) {
+            // completion, not the getter result, is what the release below waits on
+          } finally {
+            getterDone.countDown();
+          }
+        });
     getter.start();
     // Old behavior: the getter's first-open sweep deletes the in-flight temp
     // and finishes promptly. Fixed behavior: it waits for the import lock.
@@ -695,8 +705,10 @@ public class DatabaseBackupImportTest {
     importer.join(20000);
     getter.join(20000);
     assertFalse("import thread must finish", importer.isAlive());
-    assertEquals("concurrent cold-start open must not lose the in-flight import: "
-        + importError.get(), null, importError.get());
+    assertEquals(
+        "concurrent cold-start open must not lose the in-flight import: " + importError.get(),
+        null,
+        importError.get());
     assertLiveProbe("imported-value");
     assertNoImportTemps();
   }
@@ -709,10 +721,10 @@ public class DatabaseBackupImportTest {
     ConfigDao.put(ctx, PROBE_KEY, "imported-value");
     byte[] plain = exportPlainBytes();
     ConfigDao.put(ctx, PROBE_KEY, "live");
-    try (org.mockito.MockedStatic<AppDatabase> mocked = org.mockito.Mockito.mockStatic(
-        AppDatabase.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
-      mocked.when(() -> AppDatabase.get(
-              org.mockito.ArgumentMatchers.any()))
+    try (org.mockito.MockedStatic<AppDatabase> mocked =
+        org.mockito.Mockito.mockStatic(AppDatabase.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+      mocked
+          .when(() -> AppDatabase.get(org.mockito.ArgumentMatchers.any()))
           .thenThrow(new android.database.sqlite.SQLiteException("reopen boom"));
       try {
         DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(plain), null);
@@ -733,8 +745,7 @@ public class DatabaseBackupImportTest {
 
   @Test
   public void appDatabaseOpenSweepsOrphanImportTemps() throws Exception {
-    java.lang.reflect.Field swept =
-        AppDatabase.class.getDeclaredField("importOrphanSweepDone");
+    java.lang.reflect.Field swept = AppDatabase.class.getDeclaredField("importOrphanSweepDone");
     swept.setAccessible(true);
     swept.setBoolean(null, false);
     File container = new File(liveDb().getPath() + ".import.tmp");
@@ -757,8 +768,7 @@ public class DatabaseBackupImportTest {
       DatabaseBackup.importFrom(ctx, new ByteArrayInputStream(plain), null);
       fail("dropping below the snapshot free-space threshold should abort mid-copy");
     } catch (IOException expected) {
-      assertTrue(lower(expected.getMessage()),
-          lower(expected.getMessage()).contains("free space"));
+      assertTrue(lower(expected.getMessage()), lower(expected.getMessage()).contains("free space"));
     } finally {
       DatabaseBackup.usableSpaceProbe = null;
     }

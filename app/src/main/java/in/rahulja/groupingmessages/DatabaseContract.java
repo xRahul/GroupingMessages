@@ -25,40 +25,59 @@ public final class DatabaseContract {
 
   // To prevent someone from accidentally instantiating the contract class,
   // make the constructor private.
-  private DatabaseContract() {
-  }
+  private DatabaseContract() {}
 
   public abstract static class Config implements BaseColumns {
     public static final String TABLE_NAME = "config";
     public static final String KEY_NAME = "name";
-    /**
-     * The default sort order for this table
-     */
+
+    /** The default sort order for this table */
     public static final String DEFAULT_SORT_ORDER = KEY_NAME + " ASC";
+
     public static final String KEY_VALUE = "value";
     public static final String DELETE_TABLE = DROP_TABLE_IF_EXISTS + TABLE_NAME;
     public static final String KEY_CREATED_AT = COLUMN_CREATED_AT;
     public static final String KEY_UPDATED_AT = COLUMN_UPDATED_AT;
-    public static final String CREATE_TABLE = CREATE_TABLE_PREFIX +
-        TABLE_NAME + " (" +
-        _ID + INTEGER_TYPE + PRIMARY_KEY + COMMA_SEP +
-        KEY_NAME + TEXT_TYPE + " not null unique " + COMMA_SEP +
-        KEY_VALUE + TEXT_TYPE + COMMA_SEP +
-        KEY_CREATED_AT + TIME_TYPE + DEFAULT + CURRENT_TIMESTAMP + COMMA_SEP +
-        KEY_UPDATED_AT + TIME_TYPE + DEFAULT + CURRENT_TIMESTAMP + " )";
+    public static final String CREATE_TABLE =
+        CREATE_TABLE_PREFIX
+            + TABLE_NAME
+            + " ("
+            + _ID
+            + INTEGER_TYPE
+            + PRIMARY_KEY
+            + COMMA_SEP
+            + KEY_NAME
+            + TEXT_TYPE
+            + " not null unique "
+            + COMMA_SEP
+            + KEY_VALUE
+            + TEXT_TYPE
+            + COMMA_SEP
+            + KEY_CREATED_AT
+            + TIME_TYPE
+            + DEFAULT
+            + CURRENT_TIMESTAMP
+            + COMMA_SEP
+            + KEY_UPDATED_AT
+            + TIME_TYPE
+            + DEFAULT
+            + CURRENT_TIMESTAMP
+            + " )";
     public static final String UPDATE_AT_TRIGGER =
-        String.format(CREATE_TRIGGER_FORMAT, TABLE_NAME, TABLE_NAME, TABLE_NAME, KEY_UPDATED_AT,
-            CURRENT_TIMESTAMP, _ID, _ID);
+        String.format(
+            CREATE_TRIGGER_FORMAT,
+            TABLE_NAME,
+            TABLE_NAME,
+            TABLE_NAME,
+            KEY_UPDATED_AT,
+            CURRENT_TIMESTAMP,
+            _ID,
+            _ID);
+
     // Config columns unchanged v1..v4 (onCreate/onUpgrade history).
-    /**
-     * Array of all the columns. Makes for cleaner code
-     */
+    /** Array of all the columns. Makes for cleaner code */
     public static final String[] KEY_ARRAY = {
-        _ID,
-        KEY_NAME,
-        KEY_VALUE,
-        KEY_CREATED_AT,
-        KEY_UPDATED_AT
+      _ID, KEY_NAME, KEY_VALUE, KEY_CREATED_AT, KEY_UPDATED_AT
     };
 
     private Config() {
@@ -71,35 +90,57 @@ public final class DatabaseContract {
     public static final String KEY_NAME = "name";
     public static final String KEY_COLOR = "color";
     public static final String KEY_VISIBILITY = "visibility";
-    /**
-     * The default sort order for this table
-     */
+
+    /** The default sort order for this table */
     public static final String DEFAULT_SORT_ORDER = KEY_NAME + " ASC";
+
     public static final String DELETE_TABLE = DROP_TABLE_IF_EXISTS + TABLE_NAME;
     public static final String KEY_CREATED_AT = COLUMN_CREATED_AT;
     public static final String KEY_UPDATED_AT = COLUMN_UPDATED_AT;
-    public static final String CREATE_TABLE = DatabaseContract.CREATE_TABLE_PREFIX +
-        TABLE_NAME + " (" +
-        _ID + INTEGER_TYPE + PRIMARY_KEY + COMMA_SEP +
-        KEY_NAME + TEXT_TYPE + COMMA_SEP +
-        KEY_COLOR + TEXT_TYPE + COMMA_SEP +
-        KEY_VISIBILITY + INTEGER_TYPE + DEFAULT + " 1" + COMMA_SEP +
-        KEY_CREATED_AT + TIME_TYPE + DEFAULT + CURRENT_TIMESTAMP + COMMA_SEP +
-        KEY_UPDATED_AT + TIME_TYPE + DEFAULT + CURRENT_TIMESTAMP + " )";
+    public static final String CREATE_TABLE =
+        DatabaseContract.CREATE_TABLE_PREFIX
+            + TABLE_NAME
+            + " ("
+            + _ID
+            + INTEGER_TYPE
+            + PRIMARY_KEY
+            + COMMA_SEP
+            + KEY_NAME
+            + TEXT_TYPE
+            + COMMA_SEP
+            + KEY_COLOR
+            + TEXT_TYPE
+            + COMMA_SEP
+            + KEY_VISIBILITY
+            + INTEGER_TYPE
+            + DEFAULT
+            + " 1"
+            + COMMA_SEP
+            + KEY_CREATED_AT
+            + TIME_TYPE
+            + DEFAULT
+            + CURRENT_TIMESTAMP
+            + COMMA_SEP
+            + KEY_UPDATED_AT
+            + TIME_TYPE
+            + DEFAULT
+            + CURRENT_TIMESTAMP
+            + " )";
     public static final String UPDATE_AT_TRIGGER =
-        String.format(CREATE_TRIGGER_FORMAT, TABLE_NAME, TABLE_NAME, TABLE_NAME, KEY_UPDATED_AT,
-            CURRENT_TIMESTAMP, _ID, _ID);
+        String.format(
+            CREATE_TRIGGER_FORMAT,
+            TABLE_NAME,
+            TABLE_NAME,
+            TABLE_NAME,
+            KEY_UPDATED_AT,
+            CURRENT_TIMESTAMP,
+            _ID,
+            _ID);
+
     // Category columns unchanged v1..v4 (onCreate/onUpgrade history).
-    /**
-     * Array of all the columns. Makes for cleaner code
-     */
+    /** Array of all the columns. Makes for cleaner code */
     public static final String[] KEY_ARRAY = {
-        _ID,
-        KEY_NAME,
-        KEY_COLOR,
-        KEY_VISIBILITY,
-        KEY_CREATED_AT,
-        KEY_UPDATED_AT
+      _ID, KEY_NAME, KEY_COLOR, KEY_VISIBILITY, KEY_CREATED_AT, KEY_UPDATED_AT
     };
 
     private Category() {
@@ -129,119 +170,178 @@ public final class DatabaseContract {
     public static final String KEY_SENDER_TYPE = "sender_type";
     public static final String DEFAULT_SORT_ORDER = KEY_DATE + " DESC";
     public static final String DELETE_TABLE = DROP_TABLE_IF_EXISTS + TABLE_NAME;
+
     @SuppressWarnings("unused")
-    protected static final String[] SENDER_TYPES = new String[] { "contact", "number", "company" };
+    protected static final String[] SENDER_TYPES = new String[] {"contact", "number", "company"};
+
     protected static final String[] CHANGES_V2 = {
-        String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_CLEANED_SMS, TEXT_TYPE, DEFAULT,
-            "''"),
-        String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_VISIBILITY, INTEGER_TYPE, DEFAULT,
-            "1"),
-        String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_SENDER_TYPE, INTEGER_TYPE, "", ""),
+      String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_CLEANED_SMS, TEXT_TYPE, DEFAULT, "''"),
+      String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_VISIBILITY, INTEGER_TYPE, DEFAULT, "1"),
+      String.format(ALTER_TABLE_ADD_COLUMN, TABLE_NAME, KEY_SENDER_TYPE, INTEGER_TYPE, "", ""),
     };
     // Parallel to CHANGES_V2 (same order): column each ALTER adds, so the
     // upgrade can skip ALTERs for columns that already exist.
     protected static final String[] CHANGES_V2_COLUMNS = {
-        KEY_CLEANED_SMS,
-        KEY_VISIBILITY,
-        KEY_SENDER_TYPE,
+      KEY_CLEANED_SMS, KEY_VISIBILITY, KEY_SENDER_TYPE,
     };
     public static final String KEY_CREATED_AT = COLUMN_CREATED_AT;
     public static final String KEY_UPDATED_AT = COLUMN_UPDATED_AT;
     public static final String UPDATE_AT_TRIGGER =
-        String.format(CREATE_TRIGGER_FORMAT, TABLE_NAME, TABLE_NAME, TABLE_NAME, KEY_UPDATED_AT,
-            CURRENT_TIMESTAMP, _ID, _ID);
+        String.format(
+            CREATE_TRIGGER_FORMAT,
+            TABLE_NAME,
+            TABLE_NAME,
+            TABLE_NAME,
+            KEY_UPDATED_AT,
+            CURRENT_TIMESTAMP,
+            _ID,
+            _ID);
+
     /**
-     * Trained/model column group: exact set reset when a model is deleted
-     * (SmsDao.deleteModel / deleteModelForCategory). A row is self-trained
-     * when similar_to = _id (SmsDao.deleteSmsByMap). Provider dedupe merges
-     * this group from a trained duplicate into the surviving row.
+     * Trained/model column group: exact set reset when a model is deleted (SmsDao.deleteModel /
+     * deleteModelForCategory). A row is self-trained when similar_to = _id (SmsDao.deleteSmsByMap).
+     * Provider dedupe merges this group from a trained duplicate into the surviving row.
      */
-    public static final String[] TRAINED_COLUMNS = {
-        KEY_CATEGORY_ID,
-        KEY_SIMILAR_TO,
-        KEY_SIM_SCORE
-    };
+    public static final String[] TRAINED_COLUMNS = {KEY_CATEGORY_ID, KEY_SIMILAR_TO, KEY_SIM_SCORE};
+
     // Per-version column sets derived from DatabaseHelper onCreate/onUpgrade
     // history: v1 CREATE has no cleaned_sms/visibility/sender_type (added by
     // CHANGES_V2 in onUpgrade oldVersion < 2); v3 changed indexes only
     // (DatabaseHelper SMS_INDEXES_V3), so v3 columns equal v2; v4 adds
     // provider_id (KEY_ARRAY below).
     public static final String[] KEY_ARRAY_V1 = {
-        _ID,
-        KEY_DATE,
-        KEY_PERSON,
-        KEY_READ,
-        KEY_SEEN,
-        KEY_SUBJECT,
-        KEY_ADDRESS,
-        KEY_BODY,
-        KEY_CATEGORY_ID,
-        KEY_SIMILAR_TO,
-        KEY_SIM_SCORE,
-        KEY_CREATED_AT,
-        KEY_UPDATED_AT
+      _ID,
+      KEY_DATE,
+      KEY_PERSON,
+      KEY_READ,
+      KEY_SEEN,
+      KEY_SUBJECT,
+      KEY_ADDRESS,
+      KEY_BODY,
+      KEY_CATEGORY_ID,
+      KEY_SIMILAR_TO,
+      KEY_SIM_SCORE,
+      KEY_CREATED_AT,
+      KEY_UPDATED_AT
     };
     public static final String[] KEY_ARRAY_V2 = {
-        _ID,
-        KEY_DATE,
-        KEY_PERSON,
-        KEY_READ,
-        KEY_SEEN,
-        KEY_SUBJECT,
-        KEY_ADDRESS,
-        KEY_BODY,
-        KEY_CLEANED_SMS,
-        KEY_VISIBILITY,
-        KEY_SENDER_TYPE,
-        KEY_CATEGORY_ID,
-        KEY_SIMILAR_TO,
-        KEY_SIM_SCORE,
-        KEY_CREATED_AT,
-        KEY_UPDATED_AT
+      _ID,
+      KEY_DATE,
+      KEY_PERSON,
+      KEY_READ,
+      KEY_SEEN,
+      KEY_SUBJECT,
+      KEY_ADDRESS,
+      KEY_BODY,
+      KEY_CLEANED_SMS,
+      KEY_VISIBILITY,
+      KEY_SENDER_TYPE,
+      KEY_CATEGORY_ID,
+      KEY_SIMILAR_TO,
+      KEY_SIM_SCORE,
+      KEY_CREATED_AT,
+      KEY_UPDATED_AT
     };
-    /**
-     * Array of all the columns. Makes for cleaner code
-     */
+
+    /** Array of all the columns. Makes for cleaner code */
     public static final String[] KEY_ARRAY = {
-        _ID,
-        KEY_DATE,
-        KEY_PERSON,
-        KEY_READ,
-        KEY_SEEN,
-        KEY_ADDRESS,
-        KEY_SUBJECT,
-        KEY_BODY,
-        KEY_CLEANED_SMS,
-        KEY_VISIBILITY,
-        KEY_SENDER_TYPE,
-        KEY_CATEGORY_ID,
-        KEY_PROVIDER_ID,
-        KEY_SIMILAR_TO,
-        KEY_SIM_SCORE,
-        KEY_CREATED_AT,
-        KEY_UPDATED_AT
+      _ID,
+      KEY_DATE,
+      KEY_PERSON,
+      KEY_READ,
+      KEY_SEEN,
+      KEY_ADDRESS,
+      KEY_SUBJECT,
+      KEY_BODY,
+      KEY_CLEANED_SMS,
+      KEY_VISIBILITY,
+      KEY_SENDER_TYPE,
+      KEY_CATEGORY_ID,
+      KEY_PROVIDER_ID,
+      KEY_SIMILAR_TO,
+      KEY_SIM_SCORE,
+      KEY_CREATED_AT,
+      KEY_UPDATED_AT
     };
-    public static final String CREATE_TABLE = DatabaseContract.CREATE_TABLE_PREFIX +
-        TABLE_NAME + " (" +
-        _ID + INTEGER_TYPE + PRIMARY_KEY + COMMA_SEP +
-        KEY_DATE + INTEGER_TYPE + COMMA_SEP +
-        KEY_PERSON + INTEGER_TYPE + COMMA_SEP +
-        KEY_READ + INTEGER_TYPE + DEFAULT + " 0" + COMMA_SEP +
-        KEY_SEEN + INTEGER_TYPE + DEFAULT + " 0" + COMMA_SEP +
-        KEY_SUBJECT + TEXT_TYPE + COMMA_SEP +
-        KEY_ADDRESS + TEXT_TYPE + COMMA_SEP +
-        KEY_BODY + TEXT_TYPE + COMMA_SEP +
-        KEY_CLEANED_SMS + TEXT_TYPE + DEFAULT + "''" + COMMA_SEP +
-        KEY_VISIBILITY + INTEGER_TYPE + DEFAULT + " 1" + COMMA_SEP +
-        KEY_SENDER_TYPE + INTEGER_TYPE + COMMA_SEP +
-        KEY_CATEGORY_ID + INTEGER_TYPE + COMMA_SEP +
-        KEY_PROVIDER_ID + INTEGER_TYPE + COMMA_SEP +
-        KEY_SIMILAR_TO + INTEGER_TYPE + COMMA_SEP +
-        KEY_SIM_SCORE + FLOAT_TYPE + DEFAULT + " 0.0" + COMMA_SEP +
-        KEY_CREATED_AT + TIME_TYPE + DEFAULT + CURRENT_TIMESTAMP + COMMA_SEP +
-        KEY_UPDATED_AT + TIME_TYPE + DEFAULT + CURRENT_TIMESTAMP + COMMA_SEP +
-        " FOREIGN KEY (" + KEY_CATEGORY_ID + ") REFERENCES "
-        + Category.TABLE_NAME + "(" + Category._ID + ")" + ");";
+
+    public static final String CREATE_TABLE =
+        DatabaseContract.CREATE_TABLE_PREFIX
+            + TABLE_NAME
+            + " ("
+            + _ID
+            + INTEGER_TYPE
+            + PRIMARY_KEY
+            + COMMA_SEP
+            + KEY_DATE
+            + INTEGER_TYPE
+            + COMMA_SEP
+            + KEY_PERSON
+            + INTEGER_TYPE
+            + COMMA_SEP
+            + KEY_READ
+            + INTEGER_TYPE
+            + DEFAULT
+            + " 0"
+            + COMMA_SEP
+            + KEY_SEEN
+            + INTEGER_TYPE
+            + DEFAULT
+            + " 0"
+            + COMMA_SEP
+            + KEY_SUBJECT
+            + TEXT_TYPE
+            + COMMA_SEP
+            + KEY_ADDRESS
+            + TEXT_TYPE
+            + COMMA_SEP
+            + KEY_BODY
+            + TEXT_TYPE
+            + COMMA_SEP
+            + KEY_CLEANED_SMS
+            + TEXT_TYPE
+            + DEFAULT
+            + "''"
+            + COMMA_SEP
+            + KEY_VISIBILITY
+            + INTEGER_TYPE
+            + DEFAULT
+            + " 1"
+            + COMMA_SEP
+            + KEY_SENDER_TYPE
+            + INTEGER_TYPE
+            + COMMA_SEP
+            + KEY_CATEGORY_ID
+            + INTEGER_TYPE
+            + COMMA_SEP
+            + KEY_PROVIDER_ID
+            + INTEGER_TYPE
+            + COMMA_SEP
+            + KEY_SIMILAR_TO
+            + INTEGER_TYPE
+            + COMMA_SEP
+            + KEY_SIM_SCORE
+            + FLOAT_TYPE
+            + DEFAULT
+            + " 0.0"
+            + COMMA_SEP
+            + KEY_CREATED_AT
+            + TIME_TYPE
+            + DEFAULT
+            + CURRENT_TIMESTAMP
+            + COMMA_SEP
+            + KEY_UPDATED_AT
+            + TIME_TYPE
+            + DEFAULT
+            + CURRENT_TIMESTAMP
+            + COMMA_SEP
+            + " FOREIGN KEY ("
+            + KEY_CATEGORY_ID
+            + ") REFERENCES "
+            + Category.TABLE_NAME
+            + "("
+            + Category._ID
+            + ")"
+            + ");";
 
     private Sms() {
       throw new IllegalAccessError(CANT_INSTANTIATE_CLASS);

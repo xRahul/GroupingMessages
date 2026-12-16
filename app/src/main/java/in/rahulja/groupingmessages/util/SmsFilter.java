@@ -9,14 +9,10 @@ import java.util.Map;
 
 public final class SmsFilter {
 
-  private SmsFilter() {
-  }
+  private SmsFilter() {}
 
   public static List<Sms> filter(
-      List<Sms> allSms,
-      String query,
-      Map<String, String> contactNamesByAddress
-  ) {
+      List<Sms> allSms, String query, Map<String, String> contactNamesByAddress) {
     if (allSms == null || allSms.isEmpty()) {
       return Collections.emptyList();
     }
@@ -33,18 +29,15 @@ public final class SmsFilter {
     return result;
   }
 
-  private static boolean matches(
-      Sms sms,
-      String lowerQuery,
-      Map<String, String> contactNames
-  ) {
+  private static boolean matches(Sms sms, String lowerQuery, Map<String, String> contactNames) {
     if (sms == null) {
       return false;
     }
     if (sms.getBody() != null && sms.getBody().toLowerCase(Locale.ROOT).contains(lowerQuery)) {
       return true;
     }
-    if (sms.getAddress() != null && sms.getAddress().toLowerCase(Locale.ROOT).contains(lowerQuery)) {
+    if (sms.getAddress() != null
+        && sms.getAddress().toLowerCase(Locale.ROOT).contains(lowerQuery)) {
       return true;
     }
     if (contactNames != null && sms.getAddress() != null) {

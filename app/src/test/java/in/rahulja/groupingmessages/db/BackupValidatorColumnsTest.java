@@ -33,58 +33,58 @@ public class BackupValidatorColumnsTest {
           + " updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)";
 
   private static final String[] SMS_V1_COLUMNS = {
-      "_id INTEGER PRIMARY KEY",
-      "date INTEGER",
-      "person INTEGER",
-      "read INTEGER DEFAULT 0",
-      "seen INTEGER DEFAULT 0",
-      "subject TEXT",
-      "address TEXT",
-      "body TEXT",
-      "category_id INTEGER",
-      "similar_to INTEGER",
-      "similarity_score REAL DEFAULT 0.0",
-      "created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
-      "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+    "_id INTEGER PRIMARY KEY",
+    "date INTEGER",
+    "person INTEGER",
+    "read INTEGER DEFAULT 0",
+    "seen INTEGER DEFAULT 0",
+    "subject TEXT",
+    "address TEXT",
+    "body TEXT",
+    "category_id INTEGER",
+    "similar_to INTEGER",
+    "similarity_score REAL DEFAULT 0.0",
+    "created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+    "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
   };
 
   private static final String[] SMS_V2_COLUMNS = {
-      "_id INTEGER PRIMARY KEY",
-      "date INTEGER",
-      "person INTEGER",
-      "read INTEGER DEFAULT 0",
-      "seen INTEGER DEFAULT 0",
-      "subject TEXT",
-      "address TEXT",
-      "body TEXT",
-      "cleaned_sms TEXT DEFAULT ''",
-      "visibility INTEGER DEFAULT 1",
-      "sender_type INTEGER",
-      "category_id INTEGER",
-      "similar_to INTEGER",
-      "similarity_score REAL DEFAULT 0.0",
-      "created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
-      "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+    "_id INTEGER PRIMARY KEY",
+    "date INTEGER",
+    "person INTEGER",
+    "read INTEGER DEFAULT 0",
+    "seen INTEGER DEFAULT 0",
+    "subject TEXT",
+    "address TEXT",
+    "body TEXT",
+    "cleaned_sms TEXT DEFAULT ''",
+    "visibility INTEGER DEFAULT 1",
+    "sender_type INTEGER",
+    "category_id INTEGER",
+    "similar_to INTEGER",
+    "similarity_score REAL DEFAULT 0.0",
+    "created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+    "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
   };
 
   private static final String[] SMS_V4_COLUMNS = {
-      "_id INTEGER PRIMARY KEY",
-      "date INTEGER",
-      "person INTEGER",
-      "read INTEGER DEFAULT 0",
-      "seen INTEGER DEFAULT 0",
-      "subject TEXT",
-      "address TEXT",
-      "body TEXT",
-      "cleaned_sms TEXT DEFAULT ''",
-      "visibility INTEGER DEFAULT 1",
-      "sender_type INTEGER",
-      "category_id INTEGER",
-      "provider_id INTEGER",
-      "similar_to INTEGER",
-      "similarity_score REAL DEFAULT 0.0",
-      "created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
-      "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+    "_id INTEGER PRIMARY KEY",
+    "date INTEGER",
+    "person INTEGER",
+    "read INTEGER DEFAULT 0",
+    "seen INTEGER DEFAULT 0",
+    "subject TEXT",
+    "address TEXT",
+    "body TEXT",
+    "cleaned_sms TEXT DEFAULT ''",
+    "visibility INTEGER DEFAULT 1",
+    "sender_type INTEGER",
+    "category_id INTEGER",
+    "provider_id INTEGER",
+    "similar_to INTEGER",
+    "similarity_score REAL DEFAULT 0.0",
+    "created_at DATETIME DEFAULT CURRENT_TIMESTAMP",
+    "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP",
   };
 
   private Context ctx;
@@ -119,13 +119,19 @@ public class BackupValidatorColumnsTest {
     File valid = buildFixture("validator-v" + version + "-valid.db", version, smsColumns, null);
     DatabaseBackup.validateBackupFile(valid);
 
-    File missing = buildFixture(
-        "validator-v" + version + "-missing-" + omittedColumn + ".db",
-        version, smsColumns, omittedColumn);
+    File missing =
+        buildFixture(
+            "validator-v" + version + "-missing-" + omittedColumn + ".db",
+            version,
+            smsColumns,
+            omittedColumn);
     try {
       DatabaseBackup.validateBackupFile(missing);
-      fail("Expected validation to reject version " + version
-          + " backup missing sms." + omittedColumn);
+      fail(
+          "Expected validation to reject version "
+              + version
+              + " backup missing sms."
+              + omittedColumn);
     } catch (IOException expected) {
       String message = expected.getMessage() == null ? "" : expected.getMessage();
       assertTrue(message, message.contains("sms." + omittedColumn));
@@ -142,8 +148,8 @@ public class BackupValidatorColumnsTest {
     try (FileOutputStream touch = new FileOutputStream(file)) {
       // no-op
     }
-    SQLiteDatabase db = SQLiteDatabase.openDatabase(
-        file.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+    SQLiteDatabase db =
+        SQLiteDatabase.openDatabase(file.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
     try {
       db.execSQL(CREATE_CONFIG);
       db.execSQL(CREATE_CATEGORY);
@@ -154,8 +160,9 @@ public class BackupValidatorColumnsTest {
         }
       }
       db.execSQL("CREATE TABLE sms (" + String.join(", ", columns) + ")");
-      db.execSQL("INSERT INTO category (_id, name, color, visibility)"
-          + " VALUES (1, 'Unknown', '-1', 1)");
+      db.execSQL(
+          "INSERT INTO category (_id, name, color, visibility)"
+              + " VALUES (1, 'Unknown', '-1', 1)");
       db.setVersion(version);
     } finally {
       db.close();

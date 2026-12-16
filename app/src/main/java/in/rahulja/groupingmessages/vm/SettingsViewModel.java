@@ -65,15 +65,15 @@ public class SettingsViewModel extends AndroidViewModel {
     this(application, new SavedStateHandle());
   }
 
-  public SettingsViewModel(@NonNull Application application,
-      @NonNull SavedStateHandle savedStateHandle) {
+  public SettingsViewModel(
+      @NonNull Application application, @NonNull SavedStateHandle savedStateHandle) {
     super(application);
     this.savedStateHandle = savedStateHandle;
   }
 
   /**
-   * Records the user's export encryption choice (and passphrase when encrypted)
-   * in saved state, so it survives rotation/process death during the SAF picker.
+   * Records the user's export encryption choice (and passphrase when encrypted) in saved state, so
+   * it survives rotation/process death during the SAF picker.
    */
   public void setPendingExportChoice(boolean encrypted, char[] passphrase) {
     savedStateHandle.set(KEY_PENDING_EXPORT_CHOICE, Boolean.TRUE);
@@ -101,10 +101,10 @@ public class SettingsViewModel extends AndroidViewModel {
   }
 
   /**
-   * One-shot consumption of the pending choice when the picker returns. Returns
-   * the passphrase for an encrypted choice, null for a plaintext choice or no
-   * pending choice. An encrypted choice whose passphrase was lost throws
-   * {@link IllegalStateException} so callers abort instead of exporting plaintext.
+   * One-shot consumption of the pending choice when the picker returns. Returns the passphrase for
+   * an encrypted choice, null for a plaintext choice or no pending choice. An encrypted choice
+   * whose passphrase was lost throws {@link IllegalStateException} so callers abort instead of
+   * exporting plaintext.
    */
   public char[] consumePendingExportPassphrase() {
     if (!hasPendingExportChoice()) {
@@ -136,8 +136,9 @@ public class SettingsViewModel extends AndroidViewModel {
   }
 
   public LiveData<VersionState> checkLatestVersion() {
-    boolean enabled = PreferenceManager.getDefaultSharedPreferences(getApplication())
-        .getBoolean(PREF_CHECK_UPDATES, false);
+    boolean enabled =
+        PreferenceManager.getDefaultSharedPreferences(getApplication())
+            .getBoolean(PREF_CHECK_UPDATES, false);
     return checkLatestVersion(enabled);
   }
 
@@ -227,8 +228,8 @@ public class SettingsViewModel extends AndroidViewModel {
   }
 
   /**
-   * Only GitHub release pages for this repository are accepted, so a compromised
-   * or misconfigured redirect cannot send the user to an arbitrary app.
+   * Only GitHub release pages for this repository are accepted, so a compromised or misconfigured
+   * redirect cannot send the user to an arbitrary app.
    */
   public static boolean isTrustedReleaseUrl(String url) {
     try {

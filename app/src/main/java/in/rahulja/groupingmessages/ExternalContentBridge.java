@@ -5,14 +5,15 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
 import android.util.Log;
+import in.rahulja.groupingmessages.db.ConfigDao;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import in.rahulja.groupingmessages.db.ConfigDao;
 
-@SuppressWarnings("WeakerAccess") public class ExternalContentBridge {
+@SuppressWarnings("WeakerAccess")
+public class ExternalContentBridge {
 
   private static final String LAST_SMS_TIME_CONFIG = "lastSmsTime";
   private static final String SMS_URI_INBOX = "content://sms/inbox";
@@ -24,7 +25,7 @@ import in.rahulja.groupingmessages.db.ConfigDao;
   private static final long OVERLAP_LOOKBACK_MS = 24L * 60 * 60 * 1000;
 
   private ExternalContentBridge() {
-    //empty constructor
+    // empty constructor
   }
 
   /** Receives one bounded inbox batch (at most MAX_SMS_PER_SYNC rows) per call. */
@@ -39,30 +40,29 @@ import in.rahulja.groupingmessages.db.ConfigDao;
   }
 
   /**
-   * Streams the inbox window to {@code consumer} one batch at a time inside
-   * the fetch loop, so sync callers can train+store each batch before the
-   * next window is fetched and memory stays bounded by one batch instead of
-   * the whole inbox. Batch-head progress guard: a provider that ignores
-   * selection/sort re-serves the same window; when a new batch head does not
-   * advance past the previous batch tail the loop stops instead of wedging.
+   * Streams the inbox window to {@code consumer} one batch at a time inside the fetch loop, so sync
+   * callers can train+store each batch before the next window is fetched and memory stays bounded
+   * by one batch instead of the whole inbox. Batch-head progress guard: a provider that ignores
+   * selection/sort re-serves the same window; when a new batch head does not advance past the
+   * previous batch tail the loop stops instead of wedging.
    */
   public static void fetchLatestSmsInBatches(Context context, BatchConsumer consumer) {
 
     long lastSmsTime = ConfigDao.getLong(context, LAST_SMS_TIME_CONFIG, 0L);
 
     Uri uri = Uri.parse(SMS_URI_INBOX);
-    String[] projection = new String[] {
-        DatabaseContract.Sms._ID,
-        DatabaseContract.Sms.KEY_DATE,
-        DatabaseContract.Sms.KEY_PERSON,
-        DatabaseContract.Sms.KEY_READ,
-        DatabaseContract.Sms.KEY_SEEN,
-        DatabaseContract.Sms.KEY_SUBJECT,
-        DatabaseContract.Sms.KEY_BODY,
-        DatabaseContract.Sms.KEY_ADDRESS,
-    };
-    long windowStart = lastSmsTime > OVERLAP_LOOKBACK_MS
-        ? lastSmsTime - OVERLAP_LOOKBACK_MS : 0L;
+    String[] projection =
+        new String[] {
+          DatabaseContract.Sms._ID,
+          DatabaseContract.Sms.KEY_DATE,
+          DatabaseContract.Sms.KEY_PERSON,
+          DatabaseContract.Sms.KEY_READ,
+          DatabaseContract.Sms.KEY_SEEN,
+          DatabaseContract.Sms.KEY_SUBJECT,
+          DatabaseContract.Sms.KEY_BODY,
+          DatabaseContract.Sms.KEY_ADDRESS,
+        };
+    long windowStart = lastSmsTime > OVERLAP_LOOKBACK_MS ? lastSmsTime - OVERLAP_LOOKBACK_MS : 0L;
     Log.d("GM/searchString", DatabaseContract.Sms.KEY_DATE + " >= " + windowStart);
 
     long firstInboxSmsId = -1;
@@ -79,26 +79,36 @@ import in.rahulja.groupingmessages.db.ConfigDao;
       String[] selectionArgs;
       if (firstBatch) {
         selection = DatabaseContract.Sms.KEY_DATE + " >= ?";
-        selectionArgs = new String[] { String.valueOf(windowStart) };
+        selectionArgs = new String[] {String.valueOf(windowStart)};
       } else {
-        selection = "(" + DatabaseContract.Sms.KEY_DATE + " > ? OR ("
-            + DatabaseContract.Sms.KEY_DATE + " = ? AND " + DatabaseContract.Sms._ID + " > ?))";
-        selectionArgs = new String[] {
-            String.valueOf(lastBatchDate), String.valueOf(lastBatchDate),
-            String.valueOf(lastBatchId) };
+        selection =
+            "("
+                + DatabaseContract.Sms.KEY_DATE
+                + " > ? OR ("
+                + DatabaseContract.Sms.KEY_DATE
+                + " = ? AND "
+                + DatabaseContract.Sms._ID
+                + " > ?))";
+        selectionArgs =
+            new String[] {
+              String.valueOf(lastBatchDate),
+              String.valueOf(lastBatchDate),
+              String.valueOf(lastBatchId)
+            };
       }
-      String sortOrder = DatabaseContract.Sms.KEY_DATE + " asc, "
-          + DatabaseContract.Sms._ID + " asc LIMIT " + MAX_SMS_PER_SYNC;
+      String sortOrder =
+          DatabaseContract.Sms.KEY_DATE
+              + " asc, "
+              + DatabaseContract.Sms._ID
+              + " asc LIMIT "
+              + MAX_SMS_PER_SYNC;
 
       List<Map<String, String>> batch = new ArrayList<>();
       int batchCount = 0;
-      try (Cursor cursor = context.getContentResolver().query(
-          uri,
-          projection,
-          selection,
-          selectionArgs,
-          sortOrder
-      )) {
+      try (Cursor cursor =
+          context
+              .getContentResolver()
+              .query(uri, projection, selection, selectionArgs, sortOrder)) {
         if (cursor == null || !cursor.moveToFirst()) {
           if (firstBatch) {
             Log.e(GM_CURSOR, CURSOR_IS_NULL + "getLatestSmsFromInbox");
@@ -119,7 +129,8 @@ import in.rahulja.groupingmessages.db.ConfigDao;
 
           long providerId = cursor.getLong(indexId);
           long longDate = cursor.getLong(indexDate);
-          if (batchCount == 0 && hasPrevBatch
+          if (batchCount == 0
+              && hasPrevBatch
               && (longDate < prevBatchDate
                   || (longDate == prevBatchDate && providerId <= prevBatchId))) {
             break;
@@ -218,15 +229,18 @@ import in.rahulja.groupingmessages.db.ConfigDao;
         }
       }
 
-      queryContactsBatch(context, contactList, chunkOriginals, chunkNormalized,
-          normalizedToOriginals);
+      queryContactsBatch(
+          context, contactList, chunkOriginals, chunkNormalized, normalizedToOriginals);
     }
 
     return contactList;
   }
 
-  private static void queryContactsBatch(Context context, Map<String, String> contactList,
-      List<String> originals, List<String> normalized,
+  private static void queryContactsBatch(
+      Context context,
+      Map<String, String> contactList,
+      List<String> originals,
+      List<String> normalized,
       Map<String, List<String>> normalizedToOriginals) {
 
     if (originals.isEmpty()) {
@@ -249,7 +263,9 @@ import in.rahulja.groupingmessages.db.ConfigDao;
 
     // OR data4 (NORMALIZED_NUMBER) IN (...)
     if (!normalized.isEmpty()) {
-      selection.append(" OR ").append(ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER)
+      selection
+          .append(" OR ")
+          .append(ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER)
           .append(" IN (");
       for (int k = 0; k < normalized.size(); k++) {
         selection.append("?");
@@ -263,25 +279,26 @@ import in.rahulja.groupingmessages.db.ConfigDao;
 
     Cursor cursor = null;
     try {
-      cursor = context.getContentResolver().query(
-          ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-          new String[] {
-              ContactsContract.CommonDataKinds.Phone.NUMBER,
-              ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER,
-              ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
-          },
-          selection.toString(),
-          args.toArray(new String[0]),
-          null
-      );
+      cursor =
+          context
+              .getContentResolver()
+              .query(
+                  ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                  new String[] {
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                  },
+                  selection.toString(),
+                  args.toArray(new String[0]),
+                  null);
 
       if (cursor != null) {
-        int idxNumber = cursor.getColumnIndexOrThrow(
-            ContactsContract.CommonDataKinds.Phone.NUMBER);
-        int idxNormalized = cursor.getColumnIndex(
-            ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER);
-        int idxName = cursor.getColumnIndexOrThrow(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+        int idxNumber = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER);
+        int idxNormalized =
+            cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER);
+        int idxName =
+            cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
 
         while (cursor.moveToNext()) {
           String name = cursor.getString(idxName);

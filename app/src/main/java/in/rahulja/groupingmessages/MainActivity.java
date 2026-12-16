@@ -68,11 +68,13 @@ public class MainActivity extends AppCompatActivity
     setupActionBar();
 
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-    ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root), (v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-      v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-      return WindowInsetsCompat.CONSUMED;
-    });
+    ViewCompat.setOnApplyWindowInsetsListener(
+        findViewById(R.id.root),
+        (v, insets) -> {
+          Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+          return WindowInsetsCompat.CONSUMED;
+        });
 
     pbCircle = findViewById(R.id.progressBarCircle);
 
@@ -85,18 +87,19 @@ public class MainActivity extends AppCompatActivity
     categoryItemsAdapter = new CategoryListArrayAdapter();
     listView.setAdapter(categoryItemsAdapter);
 
-    categoriesViewModel =
-        new ViewModelProvider(this).get(CategoriesViewModel.class);
+    categoriesViewModel = new ViewModelProvider(this).get(CategoriesViewModel.class);
     observeCategoriesViewModel();
 
     createAddCategoryButton();
   }
 
   private void observeCategoriesViewModel() {
-    categoriesViewModel.getUnreadCounts().observe(this,
-        unreadCounts -> unreadCountsByCategoryId = unreadCounts);
-    categoriesViewModel.getReadCounts().observe(this,
-        readCounts -> readCountsByCategoryId = readCounts);
+    categoriesViewModel
+        .getUnreadCounts()
+        .observe(this, unreadCounts -> unreadCountsByCategoryId = unreadCounts);
+    categoriesViewModel
+        .getReadCounts()
+        .observe(this, readCounts -> readCountsByCategoryId = readCounts);
     categoriesViewModel.getCategories().observe(this, this::onCategoriesLoaded);
     categoriesViewModel.getNewlyAddedSmsCount().observe(this, this::onSmsSyncFinished);
     categoriesViewModel.getAddedCategoryName().observe(this, this::onCategoryAdded);
@@ -107,8 +110,8 @@ public class MainActivity extends AppCompatActivity
     if (isFinishing() || isDestroyed()) {
       return;
     }
-    categoryItemsAdapter.submitCategories(loadedCategories,
-        unreadCountsByCategoryId, readCountsByCategoryId);
+    categoryItemsAdapter.submitCategories(
+        loadedCategories, unreadCountsByCategoryId, readCountsByCategoryId);
   }
 
   private void onSmsSyncFinished(Long newlyAddedSmsCount) {
@@ -117,11 +120,14 @@ public class MainActivity extends AppCompatActivity
     }
     if (newlyAddedSmsCount > 0) {
       Toast.makeText(
-          getBaseContext(),
-          getResources().getQuantityString(R.plurals.new_sms_added_count,
-              newlyAddedSmsCount.intValue(), newlyAddedSmsCount.intValue()),
-          Toast.LENGTH_SHORT
-      ).show();
+              getBaseContext(),
+              getResources()
+                  .getQuantityString(
+                      R.plurals.new_sms_added_count,
+                      newlyAddedSmsCount.intValue(),
+                      newlyAddedSmsCount.intValue()),
+              Toast.LENGTH_SHORT)
+          .show();
     }
     hideTitleProgressSpinner();
     categoriesViewModel.consumeNewlyAddedSmsCount();
@@ -141,10 +147,12 @@ public class MainActivity extends AppCompatActivity
     if (addedCategoryName == null) {
       return;
     }
-    Toast.makeText(this, getString(R.string.successfully_added_category, addedCategoryName),
-        Toast.LENGTH_SHORT).show();
-    Log.i(GM_ADD_CAT,
-        "Successfully added category: " + addedCategoryName);
+    Toast.makeText(
+            this,
+            getString(R.string.successfully_added_category, addedCategoryName),
+            Toast.LENGTH_SHORT)
+        .show();
+    Log.i(GM_ADD_CAT, "Successfully added category: " + addedCategoryName);
     categoriesViewModel.consumeAddedCategoryName();
   }
 
@@ -178,16 +186,15 @@ public class MainActivity extends AppCompatActivity
     //noinspection SimplifiableIfStatement
     if (id == R.id.action_search) {
       Intent searchIntent = new Intent(this, SmsActivity.class);
-      searchIntent.putExtra(SmsActivity.CATEGORY_ID,
-          String.valueOf(SmsActivity.ALL_CATEGORIES));
+      searchIntent.putExtra(SmsActivity.CATEGORY_ID, String.valueOf(SmsActivity.ALL_CATEGORIES));
       startActivity(searchIntent);
       return true;
     }
 
     if (id == R.id.action_review) {
       Intent reviewIntent = new Intent(this, SmsActivity.class);
-      reviewIntent.putExtra(SmsActivity.CATEGORY_ID,
-          String.valueOf(SmsActivity.UNKNOWN_CATEGORY_ID));
+      reviewIntent.putExtra(
+          SmsActivity.CATEGORY_ID, String.valueOf(SmsActivity.UNKNOWN_CATEGORY_ID));
       reviewIntent.putExtra(SmsActivity.EXTRA_REVIEW, true);
       startActivity(reviewIntent);
       return true;
@@ -221,27 +228,24 @@ public class MainActivity extends AppCompatActivity
       Log.d("GM/permNeed", permissionsNeeded.toString());
       Log.d("GM/permList", permissionsList.toString());
 
-      if (ActivityCompat.shouldShowRequestPermissionRationale(
-          this, Manifest.permission.READ_SMS)) {
-        StringBuilder message = new StringBuilder(
-            getString(R.string.permission_rationale_prefix));
+      if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.READ_SMS)) {
+        StringBuilder message = new StringBuilder(getString(R.string.permission_rationale_prefix));
         message.append(permissionsNeeded.get(0));
         for (int i = 1; i < permissionsNeeded.size(); i++) {
-          message.append(getString(R.string.permission_rationale_separator))
+          message
+              .append(getString(R.string.permission_rationale_separator))
               .append(permissionsNeeded.get(i));
         }
-        showMessageOKCancel(message.toString(),
-            (dialog, which) -> ActivityCompat.requestPermissions(
-                MainActivity.this,
-                permissionsList.toArray(new String[0]),
-                REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS
-            ));
+        showMessageOKCancel(
+            message.toString(),
+            (dialog, which) ->
+                ActivityCompat.requestPermissions(
+                    MainActivity.this,
+                    permissionsList.toArray(new String[0]),
+                    REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS));
       } else {
         ActivityCompat.requestPermissions(
-            this,
-            permissionsList.toArray(new String[0]),
-            REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS
-        );
+            this, permissionsList.toArray(new String[0]), REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS);
       }
       return;
     }
@@ -254,10 +258,7 @@ public class MainActivity extends AppCompatActivity
         && !isContactsRequestIssued()) {
       markContactsRequestIssued();
       ActivityCompat.requestPermissions(
-          this,
-          contactsList.toArray(new String[0]),
-          REQUEST_CODE_CONTACTS_PERMISSIONS
-      );
+          this, contactsList.toArray(new String[0]), REQUEST_CODE_CONTACTS_PERMISSIONS);
       return;
     }
     init();
@@ -270,7 +271,9 @@ public class MainActivity extends AppCompatActivity
 
   private void markContactsRequestIssued() {
     getSharedPreferences(PERMISSION_PREFS, MODE_PRIVATE)
-        .edit().putBoolean(KEY_CONTACTS_REQUESTED, true).apply();
+        .edit()
+        .putBoolean(KEY_CONTACTS_REQUESTED, true)
+        .apply();
   }
 
   @SuppressWarnings("BooleanMethodIsAlwaysInverted")
@@ -308,18 +311,18 @@ public class MainActivity extends AppCompatActivity
   }
 
   private void createAddCategoryButton() {
-    FloatingActionButton fabAddCategory =
-        findViewById(R.id.fab_add_category);
-    fabAddCategory.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View view) {
-        DialogFragment newFragment = new AddCategoryFragment();
-        Bundle args = new Bundle();
-        args.putString("ACTION", "CREATE");
-        newFragment.setArguments(args);
-        newFragment.show(getSupportFragmentManager(), ADD_CATEGORY_TAG);
-      }
-    });
+    FloatingActionButton fabAddCategory = findViewById(R.id.fab_add_category);
+    fabAddCategory.setOnClickListener(
+        new View.OnClickListener() {
+          @Override
+          public void onClick(View view) {
+            DialogFragment newFragment = new AddCategoryFragment();
+            Bundle args = new Bundle();
+            args.putString("ACTION", "CREATE");
+            newFragment.setArguments(args);
+            newFragment.show(getSupportFragmentManager(), ADD_CATEGORY_TAG);
+          }
+        });
   }
 
   @Override
@@ -347,14 +350,16 @@ public class MainActivity extends AppCompatActivity
         .setTitle(R.string.onboarding_title)
         .setMessage(R.string.onboarding_message)
         .setCancelable(false)
-        .setPositiveButton(R.string.onboarding_continue, (dialog, which) -> {
-          getSharedPreferences(ONBOARDING_PREFS, MODE_PRIVATE)
-              .edit()
-              .putBoolean(KEY_ONBOARDING_DONE, true)
-              .apply();
-          onboardingShowing = false;
-          checkAndGetPermissions();
-        })
+        .setPositiveButton(
+            R.string.onboarding_continue,
+            (dialog, which) -> {
+              getSharedPreferences(ONBOARDING_PREFS, MODE_PRIVATE)
+                  .edit()
+                  .putBoolean(KEY_ONBOARDING_DONE, true)
+                  .apply();
+              onboardingShowing = false;
+              checkAndGetPermissions();
+            })
         .setOnDismissListener(dialog -> onboardingShowing = false)
         .show();
   }
@@ -363,11 +368,15 @@ public class MainActivity extends AppCompatActivity
     new AlertDialog.Builder(this)
         .setTitle(R.string.permission_denied_title)
         .setMessage(R.string.permission_denied_message)
-        .setPositiveButton(R.string.open_settings, (dialog, which) -> {
-          Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-              Uri.parse("package:" + getPackageName()));
-          startActivity(intent);
-        })
+        .setPositiveButton(
+            R.string.open_settings,
+            (dialog, which) -> {
+              Intent intent =
+                  new Intent(
+                      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                      Uri.parse("package:" + getPackageName()));
+              startActivity(intent);
+            })
         .setNegativeButton(R.string.cancel, null)
         .show();
   }
@@ -383,8 +392,7 @@ public class MainActivity extends AppCompatActivity
     Bundle args = oldArgs != null ? oldArgs : new Bundle();
 
     EditText categoryName = dialog.getDialog().findViewById(R.id.editTextAddCategory);
-    ColorPickerView cpView =
-        dialog.getDialog().findViewById(R.id.pick_category_color);
+    ColorPickerView cpView = dialog.getDialog().findViewById(R.id.pick_category_color);
 
     if (categoryName.getText().toString().isEmpty()) {
       Toast.makeText(this, R.string.need_category_name, Toast.LENGTH_SHORT).show();
@@ -394,15 +402,13 @@ public class MainActivity extends AppCompatActivity
 
     if ("EDIT".equals(args.getString("ACTION"))) {
       Map<String, String> updatedCategory = new HashMap<>();
-      updatedCategory.put(DatabaseContract.Category.KEY_NAME,
-          categoryName.getText().toString());
+      updatedCategory.put(DatabaseContract.Category.KEY_NAME, categoryName.getText().toString());
       updatedCategory.put(DatabaseContract.Category.KEY_VISIBILITY, String.valueOf(1));
-      updatedCategory.put(DatabaseContract.Category.KEY_COLOR,
-          String.valueOf(cpView.getSelectedColor()));
+      updatedCategory.put(
+          DatabaseContract.Category.KEY_COLOR, String.valueOf(cpView.getSelectedColor()));
       updatedCategory.put(
           DatabaseContract.Category._ID,
-          String.valueOf(args.getLong(DatabaseContract.Category._ID))
-      );
+          String.valueOf(args.getLong(DatabaseContract.Category._ID)));
       final String editedName = categoryName.getText().toString();
       AppExecutors.disk(() -> {
         Boolean categoryUpdated = CategoryDao.updateCategory(this, updatedCategory);
@@ -411,19 +417,18 @@ public class MainActivity extends AppCompatActivity
             return;
           }
           if (Boolean.TRUE.equals(categoryUpdated)) {
-            Toast.makeText(this,
-                getString(R.string.successfully_updated_category, editedName),
-                Toast.LENGTH_SHORT).show();
+            Toast.makeText(
+                    this,
+                    getString(R.string.successfully_updated_category, editedName),
+                    Toast.LENGTH_SHORT)
+                .show();
             Log.i(GM_ADD_CAT, "Successfully updated a category");
           }
           categoriesViewModel.refresh();
         });
       });
     } else {
-      categoriesViewModel.addCategory(
-          categoryName.getText().toString(),
-          cpView.getSelectedColor()
-      );
+      categoriesViewModel.addCategory(categoryName.getText().toString(), cpView.getSelectedColor());
     }
   }
 
@@ -434,8 +439,8 @@ public class MainActivity extends AppCompatActivity
   }
 
   @Override
-  public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
-      @NonNull int[] grantResults) {
+  public void onRequestPermissionsResult(
+      int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
     if (requestCode == REQUEST_CODE_ASK_MULTIPLE_PERMISSIONS) {
       boolean smsGranted = false;
       for (int i = 0; i < permissions.length; i++) {

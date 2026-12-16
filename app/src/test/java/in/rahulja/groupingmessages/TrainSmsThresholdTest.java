@@ -21,8 +21,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.android.controller.ActivityController;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -51,16 +51,20 @@ public class TrainSmsThresholdTest {
       f.set(null, null);
     }
     AppDatabase.get(ctx);
-    AppDatabase.get(ctx).execSQL("INSERT OR IGNORE INTO category (_id, name, color, visibility)"
-        + " VALUES (2, 'Bank', '-16711936', 1)");
+    AppDatabase.get(ctx)
+        .execSQL(
+            "INSERT OR IGNORE INTO category (_id, name, color, visibility)"
+                + " VALUES (2, 'Bank', '-16711936', 1)");
 
     prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
     SharedPreferences.Editor editor = prefs.edit();
     editor.remove("key_similarity_algorithm");
     editor.remove(TrainSms.LEGACY_THRESHOLD_KEY);
-    for (String mode : new String[] {
-        SmsCategorizer.MODE_BALANCED, SmsCategorizer.MODE_WORDS_ONLY,
-        SmsCategorizer.MODE_CHARACTERS_ONLY, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN}) {
+    for (String mode :
+        new String[] {
+          SmsCategorizer.MODE_BALANCED, SmsCategorizer.MODE_WORDS_ONLY,
+          SmsCategorizer.MODE_CHARACTERS_ONLY, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN
+        }) {
       editor.remove(keyForMode(mode));
     }
     editor.commit();
@@ -93,10 +97,10 @@ public class TrainSmsThresholdTest {
   }
 
   private String trainedCategoryOf(String body) {
-    return TrainSms.getTrainedListOfSms(ctx,
-        Collections.singletonList(smsMap(9000L, body, 1L)),
-        SmsDao.getSelfTrained(ctx))
-        .get(0).get(DatabaseContract.Sms.KEY_CATEGORY_ID);
+    return TrainSms.getTrainedListOfSms(
+            ctx, Collections.singletonList(smsMap(9000L, body, 1L)), SmsDao.getSelfTrained(ctx))
+        .get(0)
+        .get(DatabaseContract.Sms.KEY_CATEGORY_ID);
   }
 
   private void setAlgorithm(String mode) {
@@ -106,7 +110,8 @@ public class TrainSmsThresholdTest {
   @Test
   public void switchToLegacyUsesLegacyStoredThresholdNotBalancedStored() {
     setAlgorithm(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
-    prefs.edit()
+    prefs
+        .edit()
         .putInt(keyForMode(SmsCategorizer.MODE_BALANCED), 0)
         .putInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), 101)
         .commit();
@@ -117,7 +122,8 @@ public class TrainSmsThresholdTest {
   @Test
   public void switchToBalancedUsesBalancedStoredThresholdNotLegacyStored() {
     setAlgorithm(SmsCategorizer.MODE_BALANCED);
-    prefs.edit()
+    prefs
+        .edit()
         .putInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), 0)
         .putInt(keyForMode(SmsCategorizer.MODE_BALANCED), 101)
         .commit();
@@ -128,8 +134,8 @@ public class TrainSmsThresholdTest {
   public void unsetTargetModeUsesItsOwnDefaultNotOtherModeStoredValue() {
     setAlgorithm(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
     prefs.edit().putInt(keyForMode(SmsCategorizer.MODE_BALANCED), 0).commit();
-    assertEquals(SmsCategorizer.defaultThresholdPercent(
-        SmsCategorizer.MODE_LEGACY_LEVENSHTEIN),
+    assertEquals(
+        SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN),
         TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
     // Unrelated text scores above 0 but below the legacy default, so it is
     // assigned only if the balanced stored value leaks into legacy mode.
@@ -147,8 +153,7 @@ public class TrainSmsThresholdTest {
 
     setAlgorithm(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN);
     assertEquals("1", trainedCategoryOf(EXEMPLAR));
-    assertEquals(101, prefs.getInt(
-        keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
+    assertEquals(101, prefs.getInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
     assertFalse(prefs.contains(TrainSms.LEGACY_THRESHOLD_KEY));
   }
 
@@ -166,14 +171,18 @@ public class TrainSmsThresholdTest {
     PreferenceManager.setDefaultValues(ctx, R.xml.preferences, false);
     ActivityController<FragmentActivity> controller =
         Robolectric.buildActivity(FragmentActivity.class).create();
-    controller.get().getSupportFragmentManager().beginTransaction()
-        .add(new SettingsFragment(), "s").commitNow();
+    controller
+        .get()
+        .getSupportFragmentManager()
+        .beginTransaction()
+        .add(new SettingsFragment(), "s")
+        .commitNow();
 
-    assertEquals(37, TrainSms.thresholdPercentForMode(
-        prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
-    assertEquals(37, prefs.getInt(
-        keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
-    assertEquals(SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_BALANCED),
+    assertEquals(
+        37, TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
+    assertEquals(37, prefs.getInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
+    assertEquals(
+        SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_BALANCED),
         TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_BALANCED));
   }
 
@@ -184,10 +193,10 @@ public class TrainSmsThresholdTest {
     Robolectric.buildActivity(SettingsActivity.class).create().start().resume();
     shadowOf(Looper.getMainLooper()).idle();
 
-    assertEquals(37, prefs.getInt(
-        keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
+    assertEquals(37, prefs.getInt(keyForMode(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN), -1));
     assertFalse(prefs.contains(TrainSms.LEGACY_THRESHOLD_KEY));
-    assertEquals(SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_BALANCED),
+    assertEquals(
+        SmsCategorizer.defaultThresholdPercent(SmsCategorizer.MODE_BALANCED),
         TrainSms.thresholdPercentForMode(prefs, SmsCategorizer.MODE_BALANCED));
   }
 }

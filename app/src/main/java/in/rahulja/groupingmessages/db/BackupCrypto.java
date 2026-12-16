@@ -20,24 +20,22 @@ import javax.crypto.spec.SecretKeySpec;
 /**
  * Versioned encrypted container for database backups.
  *
- * <p>v-next format ({@code "GMBK2"}): a big-endian iteration count, an 8-byte
- * big-endian total container length, a 16-byte salt, a 12-byte GCM IV, then
- * AES-256-GCM ciphertext and tag. The full 45-byte header — including the
- * total-length field — is supplied to GCM as additional authenticated data,
- * so tampering with the declared length fails authentication. On decrypt the
- * declared total length is verified against the actual stream length before
- * any password derivation, so truncation is classified distinctly from a
- * wrong passphrase.
+ * <p>v-next format ({@code "GMBK2"}): a big-endian iteration count, an 8-byte big-endian total
+ * container length, a 16-byte salt, a 12-byte GCM IV, then AES-256-GCM ciphertext and tag. The full
+ * 45-byte header — including the total-length field — is supplied to GCM as additional
+ * authenticated data, so tampering with the declared length fails authentication. On decrypt the
+ * declared total length is verified against the actual stream length before any password
+ * derivation, so truncation is classified distinctly from a wrong passphrase.
  *
- * <p>Legacy format ({@code "GMBK1"}, import only): magic, iteration count,
- * salt, IV, ciphertext+tag with no length field and no AAD. The passphrase is
- * never stored. Plaintext SQLite files are still accepted by the import path
- * for backward compatibility; this class only handles the encrypted forms.
+ * <p>Legacy format ({@code "GMBK1"}, import only): magic, iteration count, salt, IV, ciphertext+tag
+ * with no length field and no AAD. The passphrase is never stored. Plaintext SQLite files are still
+ * accepted by the import path for backward compatibility; this class only handles the encrypted
+ * forms.
  */
 public final class BackupCrypto {
 
-  private static final byte[] MAGIC_V1 = { 'G', 'M', 'B', 'K', '1' };
-  private static final byte[] MAGIC_V2 = { 'G', 'M', 'B', 'K', '2' };
+  private static final byte[] MAGIC_V1 = {'G', 'M', 'B', 'K', '1'};
+  private static final byte[] MAGIC_V2 = {'G', 'M', 'B', 'K', '2'};
   private static final int SALT_LENGTH = 16;
   private static final int IV_LENGTH = 12;
   private static final int ITERATIONS = 600_000;
@@ -50,6 +48,7 @@ public final class BackupCrypto {
 
   /** v2 header: magic(5) + iterations(4) + total length(8) + salt(16) + IV(12). */
   static final int V2_HEADER_LENGTH = 5 + 4 + 8 + SALT_LENGTH + IV_LENGTH;
+
   /** Offset of the big-endian total-length field inside the v2 header. */
   static final int V2_TOTAL_LENGTH_OFFSET = 5 + 4;
 
@@ -60,13 +59,11 @@ public final class BackupCrypto {
     }
   }
 
-  private BackupCrypto() {
-  }
+  private BackupCrypto() {}
 
   /**
-   * Returns true when the stream starts with a known encrypted-container magic
-   * (legacy GMBK1 or v-next GMBK2). The stream is advanced; reopen it before
-   * calling {@link #decrypt}.
+   * Returns true when the stream starts with a known encrypted-container magic (legacy GMBK1 or
+   * v-next GMBK2). The stream is advanced; reopen it before calling {@link #decrypt}.
    */
   public static boolean isEncrypted(InputStream in) throws IOException {
     byte[] header = new byte[MAGIC_V2.length];
@@ -100,7 +97,9 @@ public final class BackupCrypto {
       out.write(header);
 
       Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-      cipher.init(Cipher.ENCRYPT_MODE, deriveKey(passphrase, salt, ITERATIONS),
+      cipher.init(
+          Cipher.ENCRYPT_MODE,
+          deriveKey(passphrase, salt, ITERATIONS),
           new GCMParameterSpec(TAG_BITS, iv));
       cipher.updateAAD(header);
       try (FileInputStream spoolIn = new FileInputStream(spool)) {
@@ -147,16 +146,22 @@ public final class BackupCrypto {
       }
       long actualLength = V2_HEADER_LENGTH + cipherLength;
       if (actualLength < totalLength) {
-        throw new TruncatedBackupException("Encrypted backup is truncated: expected "
-            + totalLength + " bytes but got " + actualLength);
+        throw new TruncatedBackupException(
+            "Encrypted backup is truncated: expected "
+                + totalLength
+                + " bytes but got "
+                + actualLength);
       }
       if (actualLength > totalLength) {
-        throw new IOException("Encrypted backup corrupt: "
-            + (actualLength - totalLength)
-            + " trailing bytes beyond declared total length");
+        throw new IOException(
+            "Encrypted backup corrupt: "
+                + (actualLength - totalLength)
+                + " trailing bytes beyond declared total length");
       }
       Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-      cipher.init(Cipher.DECRYPT_MODE, deriveKey(passphrase, salt, iterations),
+      cipher.init(
+          Cipher.DECRYPT_MODE,
+          deriveKey(passphrase, salt, iterations),
           new GCMParameterSpec(TAG_BITS, iv));
       cipher.updateAAD(header);
       try (FileInputStream spoolIn = new FileInputStream(spool)) {
@@ -179,7 +184,9 @@ public final class BackupCrypto {
     readFully(in, iv);
 
     Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-    cipher.init(Cipher.DECRYPT_MODE, deriveKey(passphrase, salt, iterations),
+    cipher.init(
+        Cipher.DECRYPT_MODE,
+        deriveKey(passphrase, salt, iterations),
         new GCMParameterSpec(TAG_BITS, iv));
     writeCipher(cipher, in, out);
   }
@@ -229,9 +236,7 @@ public final class BackupCrypto {
       throws GeneralSecurityException {
     PBEKeySpec spec = new PBEKeySpec(passphrase, salt, iterations, KEY_BITS);
     try {
-      byte[] key = SecretKeyFactory.getInstance(KEY_ALGORITHM)
-          .generateSecret(spec)
-          .getEncoded();
+      byte[] key = SecretKeyFactory.getInstance(KEY_ALGORITHM).generateSecret(spec).getEncoded();
       return new SecretKeySpec(key, "AES");
     } finally {
       spec.clearPassword();
@@ -252,8 +257,9 @@ public final class BackupCrypto {
     if (tmpDir == null) {
       return;
     }
-    File[] stale = new File(tmpDir).listFiles(
-        (dir, name) -> name.startsWith("gmbk-plain") && name.endsWith(".tmp"));
+    File[] stale =
+        new File(tmpDir)
+            .listFiles((dir, name) -> name.startsWith("gmbk-plain") && name.endsWith(".tmp"));
     if (stale != null) {
       for (File file : stale) {
         deleteQuietly(file);

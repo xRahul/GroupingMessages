@@ -1,8 +1,7 @@
 package in.rahulja.groupingmessages.model;
 
-import in.rahulja.groupingmessages.DatabaseContract;
-
 import android.database.Cursor;
+import in.rahulja.groupingmessages.DatabaseContract;
 
 public final class ConfigEntry {
 

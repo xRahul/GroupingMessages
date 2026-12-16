@@ -1,9 +1,8 @@
 package in.rahulja.groupingmessages.model;
 
-import in.rahulja.groupingmessages.DatabaseContract;
-
 import android.content.ContentValues;
 import android.database.Cursor;
+import in.rahulja.groupingmessages.DatabaseContract;
 
 public final class Sms {
 
@@ -17,13 +16,28 @@ public final class Sms {
   private final long similarTo;
   private final float simScore;
 
-  public Sms(long id, long categoryId, long date, int visibility, int read, String address,
-      String body, long similarTo) {
+  public Sms(
+      long id,
+      long categoryId,
+      long date,
+      int visibility,
+      int read,
+      String address,
+      String body,
+      long similarTo) {
     this(id, categoryId, date, visibility, read, address, body, similarTo, 0.0f);
   }
 
-  public Sms(long id, long categoryId, long date, int visibility, int read, String address,
-      String body, long similarTo, float simScore) {
+  public Sms(
+      long id,
+      long categoryId,
+      long date,
+      int visibility,
+      int read,
+      String address,
+      String body,
+      long similarTo,
+      float simScore) {
     this.id = id;
     this.categoryId = categoryId;
     this.date = date;

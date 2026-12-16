@@ -2,23 +2,24 @@ package in.rahulja.groupingmessages;
 
 import android.content.Context;
 import android.content.Intent;
-import android.util.TypedValue;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.cardview.widget.CardView;
-import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.RecyclerView;
 import android.text.format.DateUtils;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.cardview.widget.CardView;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.RecyclerView;
 import in.rahulja.groupingmessages.db.SmsDao;
 import in.rahulja.groupingmessages.model.Sms;
 import in.rahulja.groupingmessages.vm.AppExecutors;
 
-@SuppressWarnings("WeakerAccess") class SmsListItemHolder extends RecyclerView.ViewHolder
+@SuppressWarnings("WeakerAccess")
+class SmsListItemHolder extends RecyclerView.ViewHolder
     implements View.OnClickListener, View.OnLongClickListener {
 
   private final TextView smsBodyTextView;
@@ -88,16 +89,21 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
   private String getDate(long milliSeconds) {
 
     return DateUtils.getRelativeDateTimeString(
-        context,
-        milliSeconds,
-        DateUtils.MINUTE_IN_MILLIS,
-        DateUtils.WEEK_IN_MILLIS,
-        DateUtils.FORMAT_ABBREV_TIME
-    ).toString();
+            context,
+            milliSeconds,
+            DateUtils.MINUTE_IN_MILLIS,
+            DateUtils.WEEK_IN_MILLIS,
+            DateUtils.FORMAT_ABBREV_TIME)
+        .toString();
   }
 
-  public void bindSms(Sms smsTemp, String fromDisplay, String categoryName,
-      String suggestionText, boolean selectionMode, boolean selected) {
+  public void bindSms(
+      Sms smsTemp,
+      String fromDisplay,
+      String categoryName,
+      String suggestionText,
+      boolean selectionMode,
+      boolean selected) {
     sms = smsTemp;
     smsSelectionCheckBox.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
     smsSelectionCheckBox.setChecked(selected);
@@ -112,15 +118,14 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
 
     smsFromTextView.setText(fromDisplay);
     smsTimeTextView.setText(getDate(sms.getDate()));
-    smsConfidenceTextView.setText(suggestionText != null
-        ? suggestionText
-        : sms.getSimScore() > 0.0f
-            ? context.getString(R.string.classification_confidence,
-                Math.round(sms.getSimScore() * 100))
-            : context.getString(R.string.unclassified));
-    smsCategoryButton.setText(
-        context.getString(R.string.change_category_with_name, categoryName)
-    );
+    smsConfidenceTextView.setText(
+        suggestionText != null
+            ? suggestionText
+            : sms.getSimScore() > 0.0f
+                ? context.getString(
+                    R.string.classification_confidence, Math.round(sms.getSimScore() * 100))
+                : context.getString(R.string.unclassified));
+    smsCategoryButton.setText(context.getString(R.string.change_category_with_name, categoryName));
 
     smsCategoryButton.setOnClickListener(this);
   }
@@ -130,7 +135,8 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
     if (context instanceof SmsActivity) {
       ((SmsActivity) context).noteRowTouched(getAdapterPosition());
     }
-    if (context instanceof SmsActivity && ((SmsActivity) context).isSelectionMode()
+    if (context instanceof SmsActivity
+        && ((SmsActivity) context).isSelectionMode()
         && v.getId() != smsCategoryButton.getId()) {
       ((SmsActivity) context).toggleSelection(sms);
       return;
@@ -161,9 +167,7 @@ import in.rahulja.groupingmessages.vm.AppExecutors;
     if (!context.getTheme().resolveAttribute(attr, value, true)) {
       return android.graphics.Color.TRANSPARENT;
     }
-    return value.resourceId != 0
-        ? ContextCompat.getColor(context, value.resourceId)
-        : value.data;
+    return value.resourceId != 0 ? ContextCompat.getColor(context, value.resourceId) : value.data;
   }
 
   @Override

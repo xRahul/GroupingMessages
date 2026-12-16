@@ -42,28 +42,24 @@ public class VersionCheckTest {
   }
 
   private String currentReleaseUrl() {
-    return application.getString(R.string.current_release_url_prefix)
-        + BuildConfig.VERSION_NAME;
+    return application.getString(R.string.current_release_url_prefix) + BuildConfig.VERSION_NAME;
   }
 
   @Test
   public void redirectTagMatchingCurrentVersionIsUpToDate() {
     when(connection.getHeaderField("Location")).thenReturn(currentReleaseUrl());
 
-    assertEquals(SettingsViewModel.VersionState.UP_TO_DATE,
-        viewModel.fetchLatestVersion());
+    assertEquals(SettingsViewModel.VersionState.UP_TO_DATE, viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
     assertTimeoutsSet();
   }
 
   @Test
   public void redirectTagNewerThanCurrentIsOutdated() {
-    String newerUrl =
-        application.getString(R.string.current_release_url_prefix) + "v9.9.9";
+    String newerUrl = application.getString(R.string.current_release_url_prefix) + "v9.9.9";
     when(connection.getHeaderField("Location")).thenReturn(newerUrl);
 
-    assertEquals(SettingsViewModel.VersionState.OUTDATED,
-        viewModel.fetchLatestVersion());
+    assertEquals(SettingsViewModel.VersionState.OUTDATED, viewModel.fetchLatestVersion());
     assertEquals(newerUrl, viewModel.getLatestVersionUrl());
     assertTimeoutsSet();
   }
@@ -72,8 +68,7 @@ public class VersionCheckTest {
   public void missingRedirectLocationIsNetworkError() {
     when(connection.getHeaderField("Location")).thenReturn(null);
 
-    assertEquals(SettingsViewModel.VersionState.NETWORK_ERROR,
-        viewModel.fetchLatestVersion());
+    assertEquals(SettingsViewModel.VersionState.NETWORK_ERROR, viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
     assertTimeoutsSet();
   }
@@ -82,20 +77,21 @@ public class VersionCheckTest {
   public void thrownConnectionFailureIsParseError() {
     // getHeaderField(String) declares no checked exceptions; real read
     // timeouts surface as SocketTimeoutException wrapped at runtime
-    doThrow(new java.io.UncheckedIOException(
-        new java.net.SocketTimeoutException("connect timed out")))
-        .when(connection).getHeaderField("Location");
+    doThrow(
+            new java.io.UncheckedIOException(
+                new java.net.SocketTimeoutException("connect timed out")))
+        .when(connection)
+        .getHeaderField("Location");
 
-    assertEquals(SettingsViewModel.VersionState.PARSE_ERROR,
-        viewModel.fetchLatestVersion());
+    assertEquals(SettingsViewModel.VersionState.PARSE_ERROR, viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
     assertTimeoutsSet();
   }
 
   @Test
   public void updateCheckIsDisabledByDefault() {
-    assertEquals(SettingsViewModel.VersionState.DISABLED,
-        viewModel.checkLatestVersion(false).getValue());
+    assertEquals(
+        SettingsViewModel.VersionState.DISABLED, viewModel.checkLatestVersion(false).getValue());
   }
 
   @Test
@@ -128,8 +124,7 @@ public class VersionCheckTest {
   @Test
   public void redirectWithDotSegmentIsUntrusted() {
     when(connection.getHeaderField("Location"))
-        .thenReturn(
-            "https://github.com/xRahul/GroupingMessages/releases/tag/../latest");
+        .thenReturn("https://github.com/xRahul/GroupingMessages/releases/tag/../latest");
 
     assertEquals(SettingsViewModel.VersionState.UNTRUSTED_URL, viewModel.fetchLatestVersion());
     assertNull(viewModel.getLatestVersionUrl());
@@ -137,8 +132,7 @@ public class VersionCheckTest {
 
   @Test
   public void httpErrorStatusIsHttpErrorNotOutdated() throws Exception {
-    String newerUrl =
-        application.getString(R.string.current_release_url_prefix) + "v9.9.9";
+    String newerUrl = application.getString(R.string.current_release_url_prefix) + "v9.9.9";
     when(connection.getHeaderField("Location")).thenReturn(newerUrl);
     when(connection.getResponseCode()).thenReturn(500);
 

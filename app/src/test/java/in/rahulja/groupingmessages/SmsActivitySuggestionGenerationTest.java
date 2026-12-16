@@ -39,8 +39,7 @@ import org.robolectric.annotation.Config;
 public class SmsActivitySuggestionGenerationTest {
 
   private static final long CATEGORY_ID = 2L;
-  private static final String EXEMPLAR =
-      "alpha bravo charlie delta echo foxtrot golf hotel";
+  private static final String EXEMPLAR = "alpha bravo charlie delta echo foxtrot golf hotel";
   private static final long AWAIT_SECONDS = 10L;
 
   private Context ctx;
@@ -58,11 +57,12 @@ public class SmsActivitySuggestionGenerationTest {
     }
     ctx = application;
     AppDatabase.get(ctx);
-    AppDatabase.get(ctx).execSQL(
-        "INSERT OR IGNORE INTO category (_id, name, color, visibility)"
-            + " VALUES (2, 'Bank', '-16711936', 1)");
-    SmsDao.storeTrainedInboxSms(ctx,
-        Collections.singletonList(smsMap(1000L, EXEMPLAR, CATEGORY_ID)));
+    AppDatabase.get(ctx)
+        .execSQL(
+            "INSERT OR IGNORE INTO category (_id, name, color, visibility)"
+                + " VALUES (2, 'Bank', '-16711936', 1)");
+    SmsDao.storeTrainedInboxSms(
+        ctx, Collections.singletonList(smsMap(1000L, EXEMPLAR, CATEGORY_ID)));
     for (Map<String, String> row : SmsDao.getAll(ctx)) {
       if (String.valueOf(CATEGORY_ID).equals(row.get(DatabaseContract.Sms.KEY_CATEGORY_ID))) {
         row.put(DatabaseContract.Sms.KEY_SIMILAR_TO, row.get(DatabaseContract.Sms._ID));
@@ -74,8 +74,13 @@ public class SmsActivitySuggestionGenerationTest {
     Intent intent = new Intent(application, SmsActivity.class);
     intent.putExtra(SmsActivity.CATEGORY_ID, String.valueOf(SmsListViewModel.ALL_CATEGORIES));
     intent.putExtra(SmsActivity.EXTRA_REVIEW, true);
-    activity = Robolectric.buildActivity(SmsActivity.class, intent)
-        .create().start().resume().visible().get();
+    activity =
+        Robolectric.buildActivity(SmsActivity.class, intent)
+            .create()
+            .start()
+            .resume()
+            .visible()
+            .get();
     settleBackgroundWork();
   }
 
@@ -112,15 +117,14 @@ public class SmsActivitySuggestionGenerationTest {
     List<Sms> list = new ArrayList<>();
     for (int i = 0; i < count; i++) {
       long id = idBase + i;
-      list.add(new Sms(id, 1L, id, 1, 0, "+15550000000",
-          EXEMPLAR + " " + bodyPrefix + i, 0L, 0.0f));
+      list.add(
+          new Sms(id, 1L, id, 1, 0, "+15550000000", EXEMPLAR + " " + bodyPrefix + i, 0L, 0.0f));
     }
     return list;
   }
 
   @SuppressWarnings("unchecked")
-  private static Map<Long, TrainSms.Suggestion> suggestionsOf(SmsActivity target)
-      throws Exception {
+  private static Map<Long, TrainSms.Suggestion> suggestionsOf(SmsActivity target) throws Exception {
     Field field = SmsActivity.class.getDeclaredField("suggestions");
     field.setAccessible(true);
     return (Map<Long, TrainSms.Suggestion>) field.get(target);
@@ -134,8 +138,7 @@ public class SmsActivitySuggestionGenerationTest {
   }
 
   @Test
-  public void staleGenerationChunksAreDroppedAndOnlyLatestSuggestionsApply()
-      throws Exception {
+  public void staleGenerationChunksAreDroppedAndOnlyLatestSuggestionsApply() throws Exception {
     assertTrue(activity.isReviewMode());
     Method onSmsLoaded = SmsActivity.class.getDeclaredMethod("onSmsLoaded", List.class);
     onSmsLoaded.setAccessible(true);
@@ -150,8 +153,8 @@ public class SmsActivitySuggestionGenerationTest {
     Field loadedField = SmsActivity.class.getDeclaredField("allLoadedSms");
     loadedField.setAccessible(true);
     loadedField.set(activity, new ArrayList<Sms>());
-    assertTrue("activity must start without applied suggestions",
-        suggestionsOf(activity).isEmpty());
+    assertTrue(
+        "activity must start without applied suggestions", suggestionsOf(activity).isEmpty());
 
     CountDownLatch releaseDiskGate = new CountDownLatch(1);
     CountDownLatch diskGateEntered = new CountDownLatch(1);
@@ -164,8 +167,7 @@ public class SmsActivitySuggestionGenerationTest {
           Thread.currentThread().interrupt();
         }
       });
-      assertTrue("disk gate did not start",
-          diskGateEntered.await(AWAIT_SECONDS, TimeUnit.SECONDS));
+      assertTrue("disk gate did not start", diskGateEntered.await(AWAIT_SECONDS, TimeUnit.SECONDS));
 
       List<Sms> staleGeneration = reviewList(1000L, 51, "stale");
       List<Sms> currentGeneration = reviewList(2000L, 3, "current");
@@ -176,13 +178,15 @@ public class SmsActivitySuggestionGenerationTest {
       assertEquals(2, loadGeneration.getInt(activity));
 
       shadowOf(Looper.getMainLooper()).idle();
-      assertTrue("no generation may apply while disk scoring is blocked",
+      assertTrue(
+          "no generation may apply while disk scoring is blocked",
           suggestionsOf(activity).isEmpty());
 
       CountDownLatch scoringFinished = new CountDownLatch(1);
       AppExecutors.disk(scoringFinished::countDown);
       releaseDiskGate.countDown();
-      assertTrue("queued generation scoring did not finish",
+      assertTrue(
+          "queued generation scoring did not finish",
           scoringFinished.await(AWAIT_SECONDS, TimeUnit.SECONDS));
 
       // Stale generation's first chunk callback must return false, posting no
@@ -194,11 +198,10 @@ public class SmsActivitySuggestionGenerationTest {
       for (Sms sms : currentGeneration) {
         expectedIds.add(sms.getId());
       }
-      assertEquals("only current-generation suggestions should apply",
-          expectedIds, applied.keySet());
+      assertEquals(
+          "only current-generation suggestions should apply", expectedIds, applied.keySet());
       for (Sms sms : staleGeneration) {
-        assertNull("stale suggestion applied for id " + sms.getId(),
-            applied.get(sms.getId()));
+        assertNull("stale suggestion applied for id " + sms.getId(), applied.get(sms.getId()));
       }
       for (TrainSms.Suggestion suggestion : applied.values()) {
         assertEquals(CATEGORY_ID, suggestion.categoryId);

@@ -22,9 +22,12 @@ public class SmsFilterTest {
   @Before
   public void setUp() {
     sampleList = new ArrayList<>();
-    sampleList.add(new Sms(1L, 1L, 1000L, 1, 0, "VM-HDFCBK", "Your OTP for Rs 500 txn is 123456", 0L));
-    sampleList.add(new Sms(2L, 1L, 2000L, 1, 1, "AD-SWIGGY", "Your food order has been delivered", 0L));
-    sampleList.add(new Sms(3L, 2L, 3000L, 1, 1, "+15551234567", "Hey, are we still meeting tonight?", 0L));
+    sampleList.add(
+        new Sms(1L, 1L, 1000L, 1, 0, "VM-HDFCBK", "Your OTP for Rs 500 txn is 123456", 0L));
+    sampleList.add(
+        new Sms(2L, 1L, 2000L, 1, 1, "AD-SWIGGY", "Your food order has been delivered", 0L));
+    sampleList.add(
+        new Sms(3L, 2L, 3000L, 1, 1, "+15551234567", "Hey, are we still meeting tonight?", 0L));
     sampleList.add(new Sms(4L, 2L, 4000L, 1, 0, "+15559876543", "Don't forget the milk", 0L));
 
     contactNames = new HashMap<>();

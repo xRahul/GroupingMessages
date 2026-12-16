@@ -9,8 +9,8 @@ import android.util.Log;
 import in.rahulja.groupingmessages.DatabaseContract;
 import in.rahulja.groupingmessages.model.Category;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class CategoryDao {
@@ -19,13 +19,12 @@ public final class CategoryDao {
   private static final String EQUALS_QUESTION = " = ? ";
   private static final long UNKNOWN_CATEGORY_ID = 1L;
 
-  private CategoryDao() {
-  }
+  private CategoryDao() {}
 
   public static List<Map<String, String>> getAllVisibleCategories(Context context) {
 
     String selection = DatabaseContract.Category.KEY_VISIBILITY + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(1) };
+    String[] selectionArgs = {String.valueOf(1)};
 
     Log.i(TAG, "Getting visible categories");
     return queryMaps(context, selection, selectionArgs);
@@ -36,15 +35,15 @@ public final class CategoryDao {
     List<Category> categories = new ArrayList<>();
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Category.TABLE_NAME,
-        DatabaseContract.Category.KEY_ARRAY,
-        null,
-        null,
-        null,
-        null,
-        DatabaseContract.Category.DEFAULT_SORT_ORDER
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Category.TABLE_NAME,
+            DatabaseContract.Category.KEY_ARRAY,
+            null,
+            null,
+            null,
+            null,
+            DatabaseContract.Category.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
         categories.add(Category.fromCursor(cursor));
       }
@@ -55,18 +54,18 @@ public final class CategoryDao {
   public static Category getById(Context context, long categoryId) {
 
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Category.TABLE_NAME,
-        DatabaseContract.Category.KEY_ARRAY,
-        selection,
-        selectionArgs,
-        null,
-        null,
-        null
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Category.TABLE_NAME,
+            DatabaseContract.Category.KEY_ARRAY,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            null)) {
       if (cursor != null && cursor.moveToFirst()) {
         return Category.fromCursor(cursor);
       }
@@ -82,8 +81,7 @@ public final class CategoryDao {
     // _ID=1 (Unknown) is never hidable, including via a visibility=0 update.
     try {
       long id = Long.parseLong(category.get(DatabaseContract.Category._ID));
-      int visibility = Integer.parseInt(
-          category.get(DatabaseContract.Category.KEY_VISIBILITY));
+      int visibility = Integer.parseInt(category.get(DatabaseContract.Category.KEY_VISIBILITY));
       if (id == UNKNOWN_CATEGORY_ID && visibility == 0) {
         Log.w(TAG, "Refusing to hide pinned Unknown category _ID=1");
         return Boolean.FALSE;
@@ -97,7 +95,7 @@ public final class CategoryDao {
   public static void deleteCategories(Context context) {
 
     String selection = DatabaseContract.Category._ID + " != ?";
-    String[] selectionArgs = { String.valueOf(UNKNOWN_CATEGORY_ID) };
+    String[] selectionArgs = {String.valueOf(UNKNOWN_CATEGORY_ID)};
 
     // Single orchestration point: both writes on one handle fetched here
     // (inside the caller's disk task), one transaction or neither lands.
@@ -105,11 +103,7 @@ public final class CategoryDao {
     db.beginTransaction();
     try {
       SmsDao.deleteModel(db);
-      db.delete(
-          DatabaseContract.Category.TABLE_NAME,
-          selection,
-          selectionArgs
-      );
+      db.delete(DatabaseContract.Category.TABLE_NAME, selection, selectionArgs);
       db.setTransactionSuccessful();
     } finally {
       db.endTransaction();
@@ -123,7 +117,7 @@ public final class CategoryDao {
       return;
     }
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
     ContentValues values = new ContentValues();
     values.put(DatabaseContract.Category.KEY_VISIBILITY, 0);
@@ -134,12 +128,7 @@ public final class CategoryDao {
     db.beginTransaction();
     try {
       SmsDao.deleteModelForCategory(db, categoryId);
-      db.update(
-          DatabaseContract.Category.TABLE_NAME,
-          values,
-          selection,
-          selectionArgs
-      );
+      db.update(DatabaseContract.Category.TABLE_NAME, values, selection, selectionArgs);
       db.setTransactionSuccessful();
     } finally {
       db.endTransaction();
@@ -149,15 +138,15 @@ public final class CategoryDao {
   public static int getCountPerCategory(Context context, long categoryId) {
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        new String[] { "COUNT(*)" },
-        DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION,
-        new String[] { String.valueOf(categoryId) },
-        null,
-        null,
-        null
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            new String[] {"COUNT(*)"},
+            DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION,
+            new String[] {String.valueOf(categoryId)},
+            null,
+            null,
+            null)) {
       if (cursor != null && cursor.moveToFirst()) {
         return cursor.getInt(0);
       }
@@ -174,12 +163,22 @@ public final class CategoryDao {
     // Pinned seed (DatabaseHelper.onOpen) uses the same verify-first +
     // INSERT OR IGNORE semantics. Color.WHITE is -1.
     SQLiteDatabase db = AppDatabase.get(context);
-    db.execSQL("INSERT OR IGNORE INTO " + DatabaseContract.Category.TABLE_NAME
-        + " (" + DatabaseContract.Category._ID + ", "
-        + DatabaseContract.Category.KEY_NAME + ", "
-        + DatabaseContract.Category.KEY_COLOR + ", "
-        + DatabaseContract.Category.KEY_VISIBILITY
-        + ") VALUES (" + UNKNOWN_CATEGORY_ID + ", 'Unknown', '" + Color.WHITE + "', 1)");
+    db.execSQL(
+        "INSERT OR IGNORE INTO "
+            + DatabaseContract.Category.TABLE_NAME
+            + " ("
+            + DatabaseContract.Category._ID
+            + ", "
+            + DatabaseContract.Category.KEY_NAME
+            + ", "
+            + DatabaseContract.Category.KEY_COLOR
+            + ", "
+            + DatabaseContract.Category.KEY_VISIBILITY
+            + ") VALUES ("
+            + UNKNOWN_CATEGORY_ID
+            + ", 'Unknown', '"
+            + Color.WHITE
+            + "', 1)");
   }
 
   public static long insert(Context context, String name) {
@@ -199,15 +198,10 @@ public final class CategoryDao {
     values.put(DatabaseContract.Category.KEY_NAME, newName);
 
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    return db.update(
-        DatabaseContract.Category.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    return db.update(DatabaseContract.Category.TABLE_NAME, values, selection, selectionArgs);
   }
 
   public static int deleteById(Context context, long categoryId) {
@@ -217,40 +211,35 @@ public final class CategoryDao {
       return 0;
     }
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    return db.delete(
-        DatabaseContract.Category.TABLE_NAME,
-        selection,
-        selectionArgs
-    );
+    return db.delete(DatabaseContract.Category.TABLE_NAME, selection, selectionArgs);
   }
 
-  private static List<Map<String, String>> queryMaps(Context context, String selection,
-      String[] selectionArgs) {
+  private static List<Map<String, String>> queryMaps(
+      Context context, String selection, String[] selectionArgs) {
 
     List<Map<String, String>> categories = new ArrayList<>();
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Category.TABLE_NAME,
-        DatabaseContract.Category.KEY_ARRAY,
-        selection,
-        selectionArgs,
-        null,
-        null,
-        DatabaseContract.Category.DEFAULT_SORT_ORDER
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Category.TABLE_NAME,
+            DatabaseContract.Category.KEY_ARRAY,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            DatabaseContract.Category.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
         Map<String, String> categoryTemp = new HashMap<>();
         for (String key : DatabaseContract.Category.KEY_ARRAY) {
           if (DatabaseContract.Category._ID.equals(key)) {
-            categoryTemp.put(key, String.valueOf(cursor.getLong(
-                cursor.getColumnIndexOrThrow(key))));
+            categoryTemp.put(
+                key, String.valueOf(cursor.getLong(cursor.getColumnIndexOrThrow(key))));
           } else if (DatabaseContract.Category.KEY_VISIBILITY.equals(key)) {
-            categoryTemp.put(key, String.valueOf(cursor.getInt(
-                cursor.getColumnIndexOrThrow(key))));
+            categoryTemp.put(key, String.valueOf(cursor.getInt(cursor.getColumnIndexOrThrow(key))));
           } else {
             categoryTemp.put(key, cursor.getString(cursor.getColumnIndexOrThrow(key)));
           }
@@ -275,8 +264,7 @@ public final class CategoryDao {
     for (Map<String, String> category : getAllVisibleCategories(context)) {
       map.put(
           Long.parseLong(category.get(DatabaseContract.Category._ID)),
-          category.get(DatabaseContract.Category.KEY_NAME)
-      );
+          category.get(DatabaseContract.Category.KEY_NAME));
     }
     return map;
   }
@@ -286,31 +274,22 @@ public final class CategoryDao {
     ContentValues values = contentValuesFromMap(category);
 
     String selection = DatabaseContract.Category._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(category.get(DatabaseContract.Category._ID)) };
+    String[] selectionArgs = {String.valueOf(category.get(DatabaseContract.Category._ID))};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    return db.update(
-        DatabaseContract.Category.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    return db.update(DatabaseContract.Category.TABLE_NAME, values, selection, selectionArgs);
   }
 
   private static ContentValues contentValuesFromMap(Map<String, String> category) {
     ContentValues values = new ContentValues();
     values.put(
-        DatabaseContract.Category.KEY_NAME,
-        category.get(DatabaseContract.Category.KEY_NAME)
-    );
+        DatabaseContract.Category.KEY_NAME, category.get(DatabaseContract.Category.KEY_NAME));
     values.put(
         DatabaseContract.Category.KEY_VISIBILITY,
-        Integer.parseInt(category.get(DatabaseContract.Category.KEY_VISIBILITY))
-    );
+        Integer.parseInt(category.get(DatabaseContract.Category.KEY_VISIBILITY)));
     values.put(
         DatabaseContract.Category.KEY_COLOR,
-        Integer.parseInt(category.get(DatabaseContract.Category.KEY_COLOR))
-    );
+        Integer.parseInt(category.get(DatabaseContract.Category.KEY_COLOR)));
 
     return values;
   }

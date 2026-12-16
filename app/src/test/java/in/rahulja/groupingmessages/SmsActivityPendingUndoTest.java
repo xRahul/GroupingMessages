@@ -1,6 +1,5 @@
 package in.rahulja.groupingmessages;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -43,8 +42,7 @@ public class SmsActivityPendingUndoTest {
   @Before
   public void setUp() throws Exception {
     Application application = RuntimeEnvironment.getApplication();
-    java.lang.reflect.Field f =
-        DatabaseHelper.class.getDeclaredField("sInstance");
+    java.lang.reflect.Field f = DatabaseHelper.class.getDeclaredField("sInstance");
     f.setAccessible(true);
     DatabaseHelper inst = (DatabaseHelper) f.get(null);
     if (inst != null) {
@@ -90,15 +88,18 @@ public class SmsActivityPendingUndoTest {
             Long.parseLong(row.get(DatabaseContract.Sms._ID)),
             Long.parseLong(row.get(DatabaseContract.Sms.KEY_CATEGORY_ID)),
             Long.parseLong(row.get(DatabaseContract.Sms.KEY_DATE)),
-            1, 0, row.get(DatabaseContract.Sms.KEY_ADDRESS), body, 0L);
+            1,
+            0,
+            row.get(DatabaseContract.Sms.KEY_ADDRESS),
+            body,
+            0L);
       }
     }
     throw new IllegalStateException("sms not stored: " + body);
   }
 
   @Test
-  public void swipeShowsPendingUndoSnackbarAndBatchCommitDismissesIt()
-      throws InterruptedException {
+  public void swipeShowsPendingUndoSnackbarAndBatchCommitDismissesIt() throws InterruptedException {
     long categoryId = CategoryDao.insert(ctx, "News");
     Sms swiped = insertSms(1000L, "activity swiped", categoryId);
     Sms batched = insertSms(2000L, "activity batched", categoryId);
@@ -107,17 +108,19 @@ public class SmsActivityPendingUndoTest {
     drainDisk();
 
     assertNotNull(activity.pendingUndoSnackbar);
-    assertTrue(activity.pendingUndoSnackbar.isShown()
-        || activity.pendingUndoSnackbar.isShownOrQueued());
+    assertTrue(
+        activity.pendingUndoSnackbar.isShown() || activity.pendingUndoSnackbar.isShownOrQueued());
 
     // Batch delete commits the prior swipe snapshot: the pending-undo
     // Snackbar must be dismissed even though its own timeout has not elapsed.
-    viewModel.deleteSms(Collections.singletonList(batched.getId()),
-        SmsListViewModel.ALL_CATEGORIES, snapshot -> { });
+    viewModel.deleteSms(
+        Collections.singletonList(batched.getId()),
+        SmsListViewModel.ALL_CATEGORIES,
+        snapshot -> {});
     drainDisk();
 
-    assertFalse(activity.pendingUndoSnackbar.isShown()
-        || activity.pendingUndoSnackbar.isShownOrQueued());
+    assertFalse(
+        activity.pendingUndoSnackbar.isShown() || activity.pendingUndoSnackbar.isShownOrQueued());
   }
 
   @Test
@@ -139,7 +142,8 @@ public class SmsActivityPendingUndoTest {
 
     assertNotNull(recreated.pendingUndoSnackbar);
     int duration = recreated.pendingUndoSnackbar.getDuration();
-    assertTrue("duration must be within remaining window (1200ms), was " + duration,
+    assertTrue(
+        "duration must be within remaining window (1200ms), was " + duration,
         duration > 0 && duration <= 1200);
   }
 }

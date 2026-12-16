@@ -27,8 +27,7 @@ public class CategoriesViewModel extends AndroidViewModel {
   private final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
   private final MutableLiveData<Map<Long, String>> unreadCountsByCategoryId =
       new MutableLiveData<>();
-  private final MutableLiveData<Map<Long, String>> readCountsByCategoryId =
-      new MutableLiveData<>();
+  private final MutableLiveData<Map<Long, String>> readCountsByCategoryId = new MutableLiveData<>();
   private final MutableLiveData<Long> newlyAddedSmsCount = new MutableLiveData<>();
   private final MutableLiveData<String> addedCategoryName = new MutableLiveData<>();
   private final MutableLiveData<String> error = new MutableLiveData<>();
@@ -91,41 +90,46 @@ public class CategoriesViewModel extends AndroidViewModel {
   public void syncLatestSms() {
 
     Application application = getApplication();
-    AppExecutors.disk(() -> {
-      // Streamed sync (I5): each inbox batch is trained against the same
-      // self-trained snapshot and stored before the next window is fetched,
-      // so memory stays bounded by one batch. The watermark freeze state is
-      // carried across batches and persisted once, preserving the
-      // whole-list contiguous-prefix watermark semantics.
-      final List<Map<String, String>> selfTrained = SmsDao.getSelfTrained(application);
-      final long[] watermarkMs = { SmsDao.getInboxWatermark(application) };
-      final boolean[] watermarkFrozen = { false };
-      final long[] numRowsAdded = { 0L };
-      ExternalContentBridge.fetchLatestSmsInBatches(application, batch -> {
-        List<Map<String, String>> trainedBatch = TrainSms.getTrainedListOfSms(
-            application, batch, selfTrained);
-        addSenderTypeToListOfSms(trainedBatch);
-        SmsDao.InboxStoreResult result = SmsDao.storeTrainedInboxSmsBatch(
-            application, trainedBatch, watermarkMs[0], watermarkFrozen[0]);
-        watermarkMs[0] = result.watermarkMs;
-        watermarkFrozen[0] = result.watermarkFrozen;
-        numRowsAdded[0] += result.storedCount;
-      });
-      SmsDao.persistInboxWatermark(application, watermarkMs[0]);
-      long numRowsAddedToSms = numRowsAdded[0];
+    AppExecutors.disk(
+        () -> {
+          // Streamed sync (I5): each inbox batch is trained against the same
+          // self-trained snapshot and stored before the next window is fetched,
+          // so memory stays bounded by one batch. The watermark freeze state is
+          // carried across batches and persisted once, preserving the
+          // whole-list contiguous-prefix watermark semantics.
+          final List<Map<String, String>> selfTrained = SmsDao.getSelfTrained(application);
+          final long[] watermarkMs = {SmsDao.getInboxWatermark(application)};
+          final boolean[] watermarkFrozen = {false};
+          final long[] numRowsAdded = {0L};
+          ExternalContentBridge.fetchLatestSmsInBatches(
+              application,
+              batch -> {
+                List<Map<String, String>> trainedBatch =
+                    TrainSms.getTrainedListOfSms(application, batch, selfTrained);
+                addSenderTypeToListOfSms(trainedBatch);
+                SmsDao.InboxStoreResult result =
+                    SmsDao.storeTrainedInboxSmsBatch(
+                        application, trainedBatch, watermarkMs[0], watermarkFrozen[0]);
+                watermarkMs[0] = result.watermarkMs;
+                watermarkFrozen[0] = result.watermarkFrozen;
+                numRowsAdded[0] += result.storedCount;
+              });
+          SmsDao.persistInboxWatermark(application, watermarkMs[0]);
+          long numRowsAddedToSms = numRowsAdded[0];
 
-      AppExecutors.main(() -> {
-        newlyAddedSmsCount.setValue(numRowsAddedToSms);
-        if (numRowsAddedToSms > 0) {
-          refresh();
-        }
-      });
-    }, t -> {
-      // Finally-equivalent completion: post count 0 on main so the spinner
-      // hide site in MainActivity always runs, with error surfaced first.
-      postError(t);
-      newlyAddedSmsCount.setValue(0L);
-    });
+          AppExecutors.main(() -> {
+            newlyAddedSmsCount.setValue(numRowsAddedToSms);
+            if (numRowsAddedToSms > 0) {
+              refresh();
+            }
+          });
+        },
+        t -> {
+          // Finally-equivalent completion: post count 0 on main so the spinner
+          // hide site in MainActivity always runs, with error surfaced first.
+          postError(t);
+          newlyAddedSmsCount.setValue(0L);
+        });
   }
 
   public static void addSenderTypeToListOfSms(List<Map<String, String>> listOfSms) {
@@ -136,16 +140,14 @@ public class CategoriesViewModel extends AndroidViewModel {
       int senderType = DatabaseContract.Sms.SENDER_CONTACT;
       if ("0".equals(String.valueOf(tempSms.get(DatabaseContract.Sms.KEY_PERSON)))) {
         senderType = DatabaseContract.Sms.SENDER_COMPANY;
-        if (fromString != null && fromString.matches(".*[0-9]{10}.*")
+        if (fromString != null
+            && fromString.matches(".*[0-9]{10}.*")
             && !fromString.matches(".*[a-zA-Z]+.*")) {
           senderType = DatabaseContract.Sms.SENDER_NUMBER;
         }
       }
 
-      tempSms.put(
-          DatabaseContract.Sms.KEY_SENDER_TYPE,
-          String.valueOf(senderType)
-      );
+      tempSms.put(DatabaseContract.Sms.KEY_SENDER_TYPE, String.valueOf(senderType));
 
       listOfSms.set(i, tempSms);
     }
@@ -219,11 +221,11 @@ public class CategoriesViewModel extends AndroidViewModel {
     List<Category> loadedCategories = new ArrayList<>();
 
     for (Map<String, String> categoryMap : CategoryDao.getAllVisibleCategories(application)) {
-      loadedCategories.add(new Category(
-          Long.parseLong(categoryMap.get(DatabaseContract.Category._ID)),
-          categoryMap.get(DatabaseContract.Category.KEY_NAME),
-          Integer.parseInt(categoryMap.get(DatabaseContract.Category.KEY_COLOR))
-      ));
+      loadedCategories.add(
+          new Category(
+              Long.parseLong(categoryMap.get(DatabaseContract.Category._ID)),
+              categoryMap.get(DatabaseContract.Category.KEY_NAME),
+              Integer.parseInt(categoryMap.get(DatabaseContract.Category.KEY_COLOR))));
     }
     return loadedCategories;
   }
@@ -237,8 +239,8 @@ public class CategoriesViewModel extends AndroidViewModel {
     return counts;
   }
 
-  private static void joinSmsCountsInto(Application application, Map<Long, String> unreadCounts,
-      Map<Long, String> readCounts) {
+  private static void joinSmsCountsInto(
+      Application application, Map<Long, String> unreadCounts, Map<Long, String> readCounts) {
 
     List<Map<String, String>> categoryIdsWithSmsCount =
         SmsDao.getCategoryIdsWithSmsCount(application);

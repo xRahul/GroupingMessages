@@ -26,8 +26,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * Golden characterization of TrainSms.suggestCategoriesChunked across all
- * four classification modes and chunk boundaries against unmodified code.
+ * Golden characterization of TrainSms.suggestCategoriesChunked across all four classification modes
+ * and chunk boundaries against unmodified code.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -38,31 +38,31 @@ public class SuggestionGoldenTest {
   private static final String ALGORITHM_KEY = "key_similarity_algorithm";
 
   private static final String[] MODES = {
-      SmsCategorizer.MODE_BALANCED,
-      SmsCategorizer.MODE_WORDS_ONLY,
-      SmsCategorizer.MODE_CHARACTERS_ONLY,
-      SmsCategorizer.MODE_LEGACY_LEVENSHTEIN
+    SmsCategorizer.MODE_BALANCED,
+    SmsCategorizer.MODE_WORDS_ONLY,
+    SmsCategorizer.MODE_CHARACTERS_ONLY,
+    SmsCategorizer.MODE_LEGACY_LEVENSHTEIN
   };
 
   private static final String[] BANK_EXEMPLARS = {
-      "rs 2500 debited from account xx1234 on 12 05 available balance rs 15000",
-      "your account xx9876 credited with rs 5000 on 15 06 ref no 223344",
-      "rs 12000 spent on debit card ending 4321 at amazon on 03 07"
+    "rs 2500 debited from account xx1234 on 12 05 available balance rs 15000",
+    "your account xx9876 credited with rs 5000 on 15 06 ref no 223344",
+    "rs 12000 spent on debit card ending 4321 at amazon on 03 07"
   };
 
   private static final String[] PROMO_EXEMPLARS = {
-      "get flat 50 percent off on all orders today limited time offer shop now",
-      "mega sale up to 70 percent discount on shoes and fashion grab the deal now",
-      "exclusive offer buy one get one free only for premium members this weekend"
+    "get flat 50 percent off on all orders today limited time offer shop now",
+    "mega sale up to 70 percent discount on shoes and fashion grab the deal now",
+    "exclusive offer buy one get one free only for premium members this weekend"
   };
 
   private static final String[] PROBES = {
-      "rs 750 debited from your account xx7712 balance is rs 9000 now",
-      "credited rs 3000 to account xx4411 ref no 556677 thank you",
-      "flat 40 percent off for you today hurry limited period offer",
-      "sale alert extra discount on all orders grab deal now",
-      "quick brown fox jumps over lazy dog near riverside",
-      "lorem ipsum dolor sit amet consectetur adipiscing elit sed"
+    "rs 750 debited from your account xx7712 balance is rs 9000 now",
+    "credited rs 3000 to account xx4411 ref no 556677 thank you",
+    "flat 40 percent off for you today hurry limited period offer",
+    "sale alert extra discount on all orders grab deal now",
+    "quick brown fox jumps over lazy dog near riverside",
+    "lorem ipsum dolor sit amet consectetur adipiscing elit sed"
   };
 
   private Context ctx;
@@ -78,8 +78,10 @@ public class SuggestionGoldenTest {
       f.set(null, null);
     }
     AppDatabase.get(ctx);
-    AppDatabase.get(ctx).execSQL("INSERT OR IGNORE INTO category (_id, name, color, visibility)"
-        + " VALUES (2, 'Bank', '-16711936', 1), (3, 'Promo', '-65536', 1)");
+    AppDatabase.get(ctx)
+        .execSQL(
+            "INSERT OR IGNORE INTO category (_id, name, color, visibility)"
+                + " VALUES (2, 'Bank', '-16711936', 1), (3, 'Promo', '-65536', 1)");
     seedCategory(CATEGORY_BANK_ID, BANK_EXEMPLARS);
     seedCategory(CATEGORY_PROMO_ID, PROMO_EXEMPLARS);
   }
@@ -108,8 +110,7 @@ public class SuggestionGoldenTest {
     for (Map<String, String> storedRow : stored) {
       if (String.valueOf(categoryId).equals(storedRow.get(DatabaseContract.Sms.KEY_CATEGORY_ID))
           && !"1.0".equals(storedRow.get(DatabaseContract.Sms.KEY_SIM_SCORE))) {
-        storedRow.put(DatabaseContract.Sms.KEY_SIMILAR_TO,
-            storedRow.get(DatabaseContract.Sms._ID));
+        storedRow.put(DatabaseContract.Sms.KEY_SIMILAR_TO, storedRow.get(DatabaseContract.Sms._ID));
         storedRow.put(DatabaseContract.Sms.KEY_SIM_SCORE, "1.0");
         SmsDao.updateSmsData(ctx, storedRow);
       }
@@ -132,10 +133,14 @@ public class SuggestionGoldenTest {
   private Map<Long, TrainSms.Suggestion> suggestAll(String mode) {
     setAlgorithm(mode);
     Map<Long, TrainSms.Suggestion> result = new LinkedHashMap<>();
-    TrainSms.suggestCategoriesChunked(ctx, probes(), Integer.MAX_VALUE, (chunk, last) -> {
-      result.putAll(chunk);
-      return true;
-    });
+    TrainSms.suggestCategoriesChunked(
+        ctx,
+        probes(),
+        Integer.MAX_VALUE,
+        (chunk, last) -> {
+          result.putAll(chunk);
+          return true;
+        });
     return result;
   }
 
@@ -197,14 +202,12 @@ public class SuggestionGoldenTest {
 
   @Test
   public void balancedModeMatchesGoldenSuggestions() {
-    assertMatchesGolden(
-        SmsCategorizer.MODE_BALANCED, suggestAll(SmsCategorizer.MODE_BALANCED));
+    assertMatchesGolden(SmsCategorizer.MODE_BALANCED, suggestAll(SmsCategorizer.MODE_BALANCED));
   }
 
   @Test
   public void wordsOnlyModeMatchesGoldenSuggestions() {
-    assertMatchesGolden(
-        SmsCategorizer.MODE_WORDS_ONLY, suggestAll(SmsCategorizer.MODE_WORDS_ONLY));
+    assertMatchesGolden(SmsCategorizer.MODE_WORDS_ONLY, suggestAll(SmsCategorizer.MODE_WORDS_ONLY));
   }
 
   @Test
@@ -216,8 +219,7 @@ public class SuggestionGoldenTest {
   @Test
   public void legacyLevenshteinModeMatchesGoldenSuggestions() {
     assertMatchesGolden(
-        SmsCategorizer.MODE_LEGACY_LEVENSHTEIN,
-        suggestAll(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
+        SmsCategorizer.MODE_LEGACY_LEVENSHTEIN, suggestAll(SmsCategorizer.MODE_LEGACY_LEVENSHTEIN));
   }
 
   @Test
@@ -228,11 +230,15 @@ public class SuggestionGoldenTest {
       setAlgorithm(mode);
       List<Map<Long, TrainSms.Suggestion>> chunks = new ArrayList<>();
       List<Boolean> lastFlags = new ArrayList<>();
-      TrainSms.suggestCategoriesChunked(ctx, probes(), 2, (chunk, last) -> {
-        chunks.add(new LinkedHashMap<>(chunk));
-        lastFlags.add(last);
-        return true;
-      });
+      TrainSms.suggestCategoriesChunked(
+          ctx,
+          probes(),
+          2,
+          (chunk, last) -> {
+            chunks.add(new LinkedHashMap<>(chunk));
+            lastFlags.add(last);
+            return true;
+          });
 
       assertEquals(mode + " chunk count", 3, chunks.size());
       assertEquals(mode + " last flags", Arrays.asList(false, false, true), lastFlags);
@@ -256,11 +262,15 @@ public class SuggestionGoldenTest {
     setAlgorithm(SmsCategorizer.MODE_BALANCED);
     List<Set<Long>> chunkIds = new ArrayList<>();
     List<Boolean> lastFlags = new ArrayList<>();
-    TrainSms.suggestCategoriesChunked(ctx, probes(), 0, (chunk, last) -> {
-      chunkIds.add(new LinkedHashSet<>(chunk.keySet()));
-      lastFlags.add(last);
-      return true;
-    });
+    TrainSms.suggestCategoriesChunked(
+        ctx,
+        probes(),
+        0,
+        (chunk, last) -> {
+          chunkIds.add(new LinkedHashSet<>(chunk.keySet()));
+          lastFlags.add(last);
+          return true;
+        });
 
     assertEquals(6, chunkIds.size());
     assertEquals(Arrays.asList(false, false, false, false, false, true), lastFlags);

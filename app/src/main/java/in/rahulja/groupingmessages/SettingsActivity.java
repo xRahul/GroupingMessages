@@ -18,8 +18,7 @@ public class SettingsActivity extends AppCompatActivity {
     setContentView(R.layout.activity_settings);
 
     // Migrate before defaults dispatch persists the legacy XML default.
-    TrainSms.migrateLegacyThreshold(
-        PreferenceManager.getDefaultSharedPreferences(this));
+    TrainSms.migrateLegacyThreshold(PreferenceManager.getDefaultSharedPreferences(this));
     PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
 
     Toolbar toolbar = findViewById(R.id.toolbar);
@@ -28,13 +27,16 @@ public class SettingsActivity extends AppCompatActivity {
 
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     View root = findViewById(R.id.root);
-    ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-      v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-      return WindowInsetsCompat.CONSUMED;
-    });
+    ViewCompat.setOnApplyWindowInsetsListener(
+        root,
+        (v, insets) -> {
+          Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+          return WindowInsetsCompat.CONSUMED;
+        });
 
-    getSupportFragmentManager().beginTransaction()
+    getSupportFragmentManager()
+        .beginTransaction()
         .replace(R.id.settings_container, new SettingsFragment())
         .commit();
   }

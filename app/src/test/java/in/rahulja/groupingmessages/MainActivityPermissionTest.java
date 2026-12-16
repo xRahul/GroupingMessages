@@ -46,8 +46,7 @@ public class MainActivityPermissionTest {
 
   @Before
   public void setUp() throws Exception {
-    java.lang.reflect.Field f =
-        DatabaseHelper.class.getDeclaredField("sInstance");
+    java.lang.reflect.Field f = DatabaseHelper.class.getDeclaredField("sInstance");
     f.setAccessible(true);
     DatabaseHelper inst = (DatabaseHelper) f.get(null);
     if (inst != null) {
@@ -59,8 +58,11 @@ public class MainActivityPermissionTest {
 
   private void startUpToResume() {
     Context context = RuntimeEnvironment.getApplication();
-    context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
-        .edit().putBoolean("done", true).commit();
+    context
+        .getSharedPreferences("onboarding", Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean("done", true)
+        .commit();
     controller = Robolectric.buildActivity(MainActivity.class);
     activity = controller.get();
     controller.create().start();
@@ -107,9 +109,10 @@ public class MainActivityPermissionTest {
     AlertDialog rationale = latestDialog();
     assertTrue(rationale.isShowing());
     assertEquals(View.INVISIBLE, spinnerVisibility());
-    assertTrue(shadowOf(activity).getLastRequestedPermission() == null
-        || !Arrays.asList(shadowOf(activity).getLastRequestedPermission()
-            .requestedPermissions).contains(Manifest.permission.READ_SMS));
+    assertTrue(
+        shadowOf(activity).getLastRequestedPermission() == null
+            || !Arrays.asList(shadowOf(activity).getLastRequestedPermission().requestedPermissions)
+                .contains(Manifest.permission.READ_SMS));
   }
 
   @Test
@@ -138,9 +141,9 @@ public class MainActivityPermissionTest {
     startUpToResume();
     controller.resume();
     assertNotNull(shadowOf(activity).getLastRequestedPermission());
-    assertTrue(Arrays.asList(
-        shadowOf(activity).getLastRequestedPermission().requestedPermissions)
-        .contains(Manifest.permission.READ_CONTACTS));
+    assertTrue(
+        Arrays.asList(shadowOf(activity).getLastRequestedPermission().requestedPermissions)
+            .contains(Manifest.permission.READ_CONTACTS));
   }
 
   @Test
@@ -152,7 +155,8 @@ public class MainActivityPermissionTest {
     controller.resume();
     assertNotNull(shadowOf(activity).getLastRequestedPermission());
     int requestCode = shadowOf(activity).getLastRequestedPermission().requestCode;
-    activity.onRequestPermissionsResult(requestCode,
+    activity.onRequestPermissionsResult(
+        requestCode,
         new String[] {Manifest.permission.READ_CONTACTS},
         new int[] {PackageManager.PERMISSION_DENIED});
     assertEquals(View.VISIBLE, spinnerVisibility());
@@ -169,11 +173,12 @@ public class MainActivityPermissionTest {
     startUpToResume();
     controller.resume();
     assertNotNull(shadowOf(activity).getLastRequestedPermission());
-    assertTrue(Arrays.asList(
-        shadowOf(activity).getLastRequestedPermission().requestedPermissions)
-        .contains(Manifest.permission.READ_SMS));
+    assertTrue(
+        Arrays.asList(shadowOf(activity).getLastRequestedPermission().requestedPermissions)
+            .contains(Manifest.permission.READ_SMS));
     int requestCode = shadowOf(activity).getLastRequestedPermission().requestCode;
-    activity.onRequestPermissionsResult(requestCode,
+    activity.onRequestPermissionsResult(
+        requestCode,
         new String[] {Manifest.permission.READ_SMS},
         new int[] {PackageManager.PERMISSION_DENIED});
     assertTrue(latestDialog().isShowing());
@@ -181,15 +186,36 @@ public class MainActivityPermissionTest {
   }
 
   public static class ThrowingSmsProvider extends ContentProvider {
-    @Override public boolean onCreate() { return true; }
-    @Override public Cursor query(Uri uri, String[] projection, String selection,
-        String[] selectionArgs, String sortOrder) {
+    @Override
+    public boolean onCreate() {
+      return true;
+    }
+
+    @Override
+    public Cursor query(
+        Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
       throw new SecurityException("permission revoked in test");
     }
-    @Override public String getType(Uri uri) { return null; }
-    @Override public Uri insert(Uri uri, ContentValues values) { return null; }
-    @Override public int delete(Uri uri, String selection, String[] selectionArgs) { return 0; }
-    @Override public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) { return 0; }
+
+    @Override
+    public String getType(Uri uri) {
+      return null;
+    }
+
+    @Override
+    public Uri insert(Uri uri, ContentValues values) {
+      return null;
+    }
+
+    @Override
+    public int delete(Uri uri, String selection, String[] selectionArgs) {
+      return 0;
+    }
+
+    @Override
+    public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
+      return 0;
+    }
   }
 
   @Test

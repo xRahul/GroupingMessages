@@ -19,14 +19,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.android.controller.ActivityController;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 /**
- * Export encrypted/plaintext choice + passphrase persistence across the SAF
- * picker (rotation / process-death recreation via SavedStateHandle), and the
- * create-new-only export contract.
+ * Export encrypted/plaintext choice + passphrase persistence across the SAF picker (rotation /
+ * process-death recreation via SavedStateHandle), and the create-new-only export contract.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {24})
@@ -54,8 +53,7 @@ public class ExportChoiceStateTest {
 
   @Test
   public void encryptedChoiceConsumesPassphraseExactlyOnce() {
-    SettingsViewModel viewModel =
-        new SettingsViewModel(application, new SavedStateHandle());
+    SettingsViewModel viewModel = new SettingsViewModel(application, new SavedStateHandle());
     viewModel.setPendingExportChoice(true, "secret123".toCharArray());
     assertArrayEquals("secret123".toCharArray(), viewModel.consumePendingExportPassphrase());
     assertFalse(viewModel.hasPendingExportChoice());
@@ -64,8 +62,7 @@ public class ExportChoiceStateTest {
 
   @Test
   public void plaintextChoiceConsumesToNullPassphrase() {
-    SettingsViewModel viewModel =
-        new SettingsViewModel(application, new SavedStateHandle());
+    SettingsViewModel viewModel = new SettingsViewModel(application, new SavedStateHandle());
     viewModel.setPendingExportChoice(false, null);
     assertTrue(viewModel.hasPendingExportChoice());
     assertFalse(viewModel.isPendingExportEncrypted());
@@ -75,8 +72,7 @@ public class ExportChoiceStateTest {
 
   @Test
   public void lostPassphraseOnEncryptedChoiceAbortsNeverPlaintext() {
-    SettingsViewModel viewModel =
-        new SettingsViewModel(application, new SavedStateHandle());
+    SettingsViewModel viewModel = new SettingsViewModel(application, new SavedStateHandle());
     // Encrypted choice recorded, passphrase lost (e.g. partial state restore).
     viewModel.setPendingExportChoice(true, null);
     assertTrue(viewModel.isPendingExportEncrypted());
@@ -85,7 +81,8 @@ public class ExportChoiceStateTest {
       viewModel.consumePendingExportPassphrase();
       fail("lost passphrase on an encrypted choice must abort, never fall back to plaintext");
     } catch (IllegalStateException expected) {
-      assertTrue(String.valueOf(expected.getMessage()),
+      assertTrue(
+          String.valueOf(expected.getMessage()),
           String.valueOf(expected.getMessage()).toLowerCase().contains("lost"));
     }
     assertFalse(viewModel.hasPendingExportChoice());
@@ -106,8 +103,8 @@ public class ExportChoiceStateTest {
     ActivityController<FragmentActivity> second =
         Robolectric.buildActivity(FragmentActivity.class).create(savedState);
     second.get().getSupportFragmentManager().executePendingTransactions();
-    SettingsFragment fragment2 = (SettingsFragment) second.get()
-        .getSupportFragmentManager().findFragmentByTag("s");
+    SettingsFragment fragment2 =
+        (SettingsFragment) second.get().getSupportFragmentManager().findFragmentByTag("s");
     assertNotNull(fragment2);
     SettingsViewModel vm2 = new ViewModelProvider(fragment2).get(SettingsViewModel.class);
     assertTrue(vm2.isPendingExportEncrypted());
@@ -117,7 +114,7 @@ public class ExportChoiceStateTest {
   @Test
   public void exportContractIsCreateDocumentOnly() {
     // Create-new only by default; the system picker confirms any overwrite.
-    assertTrue(SettingsFragment.createExportContract()
-        instanceof ActivityResultContracts.CreateDocument);
+    assertTrue(
+        SettingsFragment.createExportContract() instanceof ActivityResultContracts.CreateDocument);
   }
 }

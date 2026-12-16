@@ -8,8 +8,7 @@ public final class CharTrigramProfile {
   private static final char PADDING = '_';
   private static final int TRIGRAM_LENGTH = 3;
 
-  private CharTrigramProfile() {
-  }
+  private CharTrigramProfile() {}
 
   public static Map<String, Integer> of(String normalizedText) {
     Map<String, Integer> profile = new LinkedHashMap<>();

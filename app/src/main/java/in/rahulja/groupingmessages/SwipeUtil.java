@@ -4,11 +4,11 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
+import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.ItemTouchHelper;
-import android.view.View;
+import androidx.recyclerview.widget.RecyclerView;
 
 @SuppressWarnings("WeakerAccess")
 public abstract class SwipeUtil extends ItemTouchHelper.SimpleCallback {
@@ -35,7 +35,8 @@ public abstract class SwipeUtil extends ItemTouchHelper.SimpleCallback {
   }
 
   @Override
-  public boolean onMove(@NonNull RecyclerView recyclerView,
+  public boolean onMove(
+      @NonNull RecyclerView recyclerView,
       @NonNull RecyclerView.ViewHolder viewHolder,
       @NonNull RecyclerView.ViewHolder target) {
     return false;
@@ -45,9 +46,14 @@ public abstract class SwipeUtil extends ItemTouchHelper.SimpleCallback {
   public abstract void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction);
 
   @Override
-  public void onChildDraw(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView, @NonNull
-      RecyclerView.ViewHolder viewHolder,
-      float dX, float dY, int actionState, boolean isCurrentlyActive) {
+  public void onChildDraw(
+      @NonNull Canvas canvas,
+      @NonNull RecyclerView recyclerView,
+      @NonNull RecyclerView.ViewHolder viewHolder,
+      float dX,
+      float dY,
+      int actionState,
+      boolean isCurrentlyActive) {
 
     View itemView = viewHolder.itemView;
     if (!initiated) {
@@ -64,7 +70,7 @@ public abstract class SwipeUtil extends ItemTouchHelper.SimpleCallback {
     int xMarkTop = itemView.getTop() + (itemHeight - intrinsicHeight) / 2;
     int xMarkBottom = xMarkTop + intrinsicHeight;
 
-    //Setting Swipe Icon
+    // Setting Swipe Icon
     deleteIcon.setBounds(xMarkLeft - 20, xMarkTop - 10, xMarkRight, xMarkBottom + 10);
     deleteIcon.setColorFilter(getLeftColorCode(), PorterDuff.Mode.DST);
     deleteIcon.draw(canvas);

@@ -32,8 +32,7 @@ public final class SmsDao {
   private static final String KEYSET_SORT_ORDER =
       DatabaseContract.Sms.KEY_DATE + " DESC, " + DatabaseContract.Sms._ID + " DESC";
 
-  private SmsDao() {
-  }
+  private SmsDao() {}
 
   public static List<Map<String, String>> getAll(Context context) {
     return queryMaps(context, null, null);
@@ -41,9 +40,7 @@ public final class SmsDao {
 
   public static List<Map<String, String>> getSelfTrained(Context context) {
 
-    String selection = DatabaseContract.Sms._ID +
-        " = " +
-        DatabaseContract.Sms.KEY_SIMILAR_TO;
+    String selection = DatabaseContract.Sms._ID + " = " + DatabaseContract.Sms.KEY_SIMILAR_TO;
 
     Log.i(TAG, "getSelfTrained, selection= " + selection);
     return queryMaps(context, selection, null);
@@ -66,21 +63,20 @@ public final class SmsDao {
           placeholders.append(",");
         }
       }
-      rows.addAll(queryMaps(context,
-          DatabaseContract.Sms._ID + " IN (" + placeholders + ")", selectionArgs));
+      rows.addAll(
+          queryMaps(
+              context, DatabaseContract.Sms._ID + " IN (" + placeholders + ")", selectionArgs));
     }
     return rows;
   }
 
   /**
-   * Restores a snapshot taken before {@link #deleteSmsByIds}. Hidden
-   * self-trained rows are made visible again; removed untrained rows are
-   * reinserted. Returns the actual number of rows inserted or made visible:
-   * a row whose provider_id now belongs to a different existing row is not
-   * counted as inserted; instead the trained/model group (see
-   * {@link DatabaseContract.Sms#TRAINED_COLUMNS}) merges from the snapshot
-   * into that existing row when the existing row is untrained and the
-   * snapshot row is self-trained (Task 3 dedupe rule).
+   * Restores a snapshot taken before {@link #deleteSmsByIds}. Hidden self-trained rows are made
+   * visible again; removed untrained rows are reinserted. Returns the actual number of rows
+   * inserted or made visible: a row whose provider_id now belongs to a different existing row is
+   * not counted as inserted; instead the trained/model group (see {@link
+   * DatabaseContract.Sms#TRAINED_COLUMNS}) merges from the snapshot into that existing row when the
+   * existing row is untrained and the snapshot row is self-trained (Task 3 dedupe rule).
    */
   public static int restoreSms(Context context, List<Map<String, String>> rows) {
     if (rows == null || rows.isEmpty()) {
@@ -103,13 +99,15 @@ public final class SmsDao {
         }
         if (id != null && id.equals(similarTo)) {
           ContentValues values = new ContentValues();
-          values.put(DatabaseContract.Sms.KEY_VISIBILITY,
+          values.put(
+              DatabaseContract.Sms.KEY_VISIBILITY,
               Long.parseLong(row.get(DatabaseContract.Sms.KEY_VISIBILITY)));
-          restored += db.update(
-              DatabaseContract.Sms.TABLE_NAME,
-              values,
-              DatabaseContract.Sms._ID + EQUALS_QUESTION,
-              new String[] { id });
+          restored +=
+              db.update(
+                  DatabaseContract.Sms.TABLE_NAME,
+                  values,
+                  DatabaseContract.Sms._ID + EQUALS_QUESTION,
+                  new String[] {id});
         } else if (insertInTransaction(db, row) >= 0) {
           restored++;
         }
@@ -123,16 +121,17 @@ public final class SmsDao {
 
   // Returns {_id, similar_to} of the row carrying providerId, or null.
   private static long[] findByProviderId(SQLiteDatabase db, String providerId) {
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        new String[] { DatabaseContract.Sms._ID, DatabaseContract.Sms.KEY_SIMILAR_TO },
-        DatabaseContract.Sms.KEY_PROVIDER_ID + EQUALS_QUESTION,
-        new String[] { providerId },
-        null,
-        null,
-        null)) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            new String[] {DatabaseContract.Sms._ID, DatabaseContract.Sms.KEY_SIMILAR_TO},
+            DatabaseContract.Sms.KEY_PROVIDER_ID + EQUALS_QUESTION,
+            new String[] {providerId},
+            null,
+            null,
+            null)) {
       if (cursor != null && cursor.moveToFirst()) {
-        return new long[] { cursor.getLong(0), cursor.getLong(1) };
+        return new long[] {cursor.getLong(0), cursor.getLong(1)};
       }
     }
     return null;
@@ -158,12 +157,11 @@ public final class SmsDao {
   // Rider (mirroring the dedupe remap in DatabaseHelper): rows whose
   // similar_to referenced the snapshot row are remapped to the surviving
   // existing row so no dangling reference keeps pointing at the lost id.
-  private static void mergeTrainedGroupOnProviderConflict(SQLiteDatabase db, long[] existing,
-      Map<String, String> snapshotRow) {
+  private static void mergeTrainedGroupOnProviderConflict(
+      SQLiteDatabase db, long[] existing, Map<String, String> snapshotRow) {
     long existingId = existing[0];
     Long snapshotId = parseLongOrNull(snapshotRow.get(DatabaseContract.Sms._ID));
-    Long snapshotSimilarTo =
-        parseLongOrNull(snapshotRow.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
+    Long snapshotSimilarTo = parseLongOrNull(snapshotRow.get(DatabaseContract.Sms.KEY_SIMILAR_TO));
     if (snapshotId != null && snapshotId != existingId) {
       ContentValues remap = new ContentValues();
       remap.put(DatabaseContract.Sms.KEY_SIMILAR_TO, existingId);
@@ -171,9 +169,10 @@ public final class SmsDao {
           DatabaseContract.Sms.TABLE_NAME,
           remap,
           DatabaseContract.Sms.KEY_SIMILAR_TO + EQUALS_QUESTION,
-          new String[] { String.valueOf(snapshotId) });
+          new String[] {String.valueOf(snapshotId)});
     }
-    if (snapshotId == null || snapshotSimilarTo == null
+    if (snapshotId == null
+        || snapshotSimilarTo == null
         || isSelfTrained(existingId, existing[1])
         || !isSelfTrained(snapshotId, snapshotSimilarTo)) {
       return;
@@ -196,7 +195,7 @@ public final class SmsDao {
         DatabaseContract.Sms.TABLE_NAME,
         values,
         DatabaseContract.Sms._ID + EQUALS_QUESTION,
-        new String[] { String.valueOf(existingId) });
+        new String[] {String.valueOf(existingId)});
   }
 
   public static Map<String, String> getById(Context context, long smsId) {
@@ -204,18 +203,18 @@ public final class SmsDao {
     Map<String, String> smsMap = null;
 
     String selection = DatabaseContract.Sms._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(smsId) };
+    String[] selectionArgs = {String.valueOf(smsId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        DatabaseContract.Sms.KEY_ARRAY,
-        selection,
-        selectionArgs,
-        null,
-        null,
-        null
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            DatabaseContract.Sms.KEY_ARRAY,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            null)) {
       if (cursor != null && cursor.moveToFirst()) {
         smsMap = smsMapFromCursor(cursor);
       }
@@ -223,101 +222,126 @@ public final class SmsDao {
     return smsMap;
   }
 
-  public static List<Map<String, String>> getVisibleMapsByCategory(Context context,
-      long categoryId) {
+  public static List<Map<String, String>> getVisibleMapsByCategory(
+      Context context, long categoryId) {
 
-    String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION
-        + " AND " + DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId), String.valueOf(1) };
+    String selection =
+        DatabaseContract.Sms.KEY_CATEGORY_ID
+            + EQUALS_QUESTION
+            + " AND "
+            + DatabaseContract.Sms.KEY_VISIBILITY
+            + EQUALS_QUESTION;
+    String[] selectionArgs = {String.valueOf(categoryId), String.valueOf(1)};
 
     return queryMaps(context, selection, selectionArgs);
   }
 
   public static List<Sms> getVisibleByCategory(Context context, long categoryId) {
 
-    String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION
-        + " AND " + DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId), String.valueOf(1) };
+    String selection =
+        DatabaseContract.Sms.KEY_CATEGORY_ID
+            + EQUALS_QUESTION
+            + " AND "
+            + DatabaseContract.Sms.KEY_VISIBILITY
+            + EQUALS_QUESTION;
+    String[] selectionArgs = {String.valueOf(categoryId), String.valueOf(1)};
 
     return querySms(context, selection, selectionArgs);
   }
 
   public static List<Sms> getAllVisible(Context context) {
-    return querySms(context,
+    return querySms(
+        context,
         DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION,
-        new String[] { String.valueOf(1) });
+        new String[] {String.valueOf(1)});
   }
 
   /**
-   * One bounded keyset page of visible rows in a category, newest first
-   * (date DESC, _id DESC). Pass afterId &lt; 0 for the first page; otherwise
-   * only rows strictly after (afterDate, afterId) in that order return, so
-   * concatenated pages are disjoint and union-complete even when rows
-   * share one date-ms. limit &lt;= 0 returns an empty list.
+   * One bounded keyset page of visible rows in a category, newest first (date DESC, _id DESC). Pass
+   * afterId &lt; 0 for the first page; otherwise only rows strictly after (afterDate, afterId) in
+   * that order return, so concatenated pages are disjoint and union-complete even when rows share
+   * one date-ms. limit &lt;= 0 returns an empty list.
    */
-  public static List<Sms> getVisibleByCategoryPage(Context context, long categoryId,
-      long afterDate, long afterId, int limit) {
+  public static List<Sms> getVisibleByCategoryPage(
+      Context context, long categoryId, long afterDate, long afterId, int limit) {
     if (limit <= 0) {
       return new ArrayList<>();
     }
     List<String> selectionArgs = new ArrayList<>();
     selectionArgs.add(String.valueOf(categoryId));
     selectionArgs.add(String.valueOf(1));
-    String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION
-        + " AND " + DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION
-        + keysetClause(afterDate, afterId, selectionArgs);
-    return querySms(context, selection, selectionArgs.toArray(new String[0]),
-        KEYSET_SORT_ORDER, String.valueOf(limit));
+    String selection =
+        DatabaseContract.Sms.KEY_CATEGORY_ID
+            + EQUALS_QUESTION
+            + " AND "
+            + DatabaseContract.Sms.KEY_VISIBILITY
+            + EQUALS_QUESTION
+            + keysetClause(afterDate, afterId, selectionArgs);
+    return querySms(
+        context,
+        selection,
+        selectionArgs.toArray(new String[0]),
+        KEYSET_SORT_ORDER,
+        String.valueOf(limit));
   }
 
   /** All-categories counterpart of {@link #getVisibleByCategoryPage}. */
-  public static List<Sms> getAllVisiblePage(Context context, long afterDate, long afterId,
-      int limit) {
+  public static List<Sms> getAllVisiblePage(
+      Context context, long afterDate, long afterId, int limit) {
     if (limit <= 0) {
       return new ArrayList<>();
     }
     List<String> selectionArgs = new ArrayList<>();
     selectionArgs.add(String.valueOf(1));
-    String selection = DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION
-        + keysetClause(afterDate, afterId, selectionArgs);
-    return querySms(context, selection, selectionArgs.toArray(new String[0]),
-        KEYSET_SORT_ORDER, String.valueOf(limit));
+    String selection =
+        DatabaseContract.Sms.KEY_VISIBILITY
+            + EQUALS_QUESTION
+            + keysetClause(afterDate, afterId, selectionArgs);
+    return querySms(
+        context,
+        selection,
+        selectionArgs.toArray(new String[0]),
+        KEYSET_SORT_ORDER,
+        String.valueOf(limit));
   }
 
   // Appends "AND (date < ? OR (date = ? AND _id < ?))" for follow-up pages.
-  private static String keysetClause(long afterDate, long afterId,
-      List<String> selectionArgs) {
+  private static String keysetClause(long afterDate, long afterId, List<String> selectionArgs) {
     if (afterId < 0) {
       return "";
     }
     selectionArgs.add(String.valueOf(afterDate));
     selectionArgs.add(String.valueOf(afterDate));
     selectionArgs.add(String.valueOf(afterId));
-    return " AND (" + DatabaseContract.Sms.KEY_DATE + " < ? OR ("
-        + DatabaseContract.Sms.KEY_DATE + " = ? AND "
-        + DatabaseContract.Sms._ID + " < ?))";
+    return " AND ("
+        + DatabaseContract.Sms.KEY_DATE
+        + " < ? OR ("
+        + DatabaseContract.Sms.KEY_DATE
+        + " = ? AND "
+        + DatabaseContract.Sms._ID
+        + " < ?))";
   }
 
   private static List<Sms> querySms(Context context, String selection, String[] selectionArgs) {
-    return querySms(context, selection, selectionArgs,
-        DatabaseContract.Sms.DEFAULT_SORT_ORDER, null);
+    return querySms(
+        context, selection, selectionArgs, DatabaseContract.Sms.DEFAULT_SORT_ORDER, null);
   }
 
-  private static List<Sms> querySms(Context context, String selection, String[] selectionArgs,
-      String orderBy, String limit) {
+  private static List<Sms> querySms(
+      Context context, String selection, String[] selectionArgs, String orderBy, String limit) {
 
     List<Sms> smsList = new ArrayList<>();
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        DatabaseContract.Sms.KEY_ARRAY,
-        selection,
-        selectionArgs,
-        null,
-        null,
-        orderBy,
-        limit
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            DatabaseContract.Sms.KEY_ARRAY,
+            selection,
+            selectionArgs,
+            null,
+            null,
+            orderBy,
+            limit)) {
       while (cursor != null && cursor.moveToNext()) {
         smsList.add(Sms.fromCursor(cursor));
       }
@@ -350,24 +374,25 @@ public final class SmsDao {
     }
   }
 
-  public static long storeTrainedInboxSms(Context context,
-      List<Map<String, String>> trainedInboxSms) {
-    InboxStoreResult result = storeTrainedInboxSmsBatch(
-        context, trainedInboxSms, getInboxWatermark(context), false);
+  public static long storeTrainedInboxSms(
+      Context context, List<Map<String, String>> trainedInboxSms) {
+    InboxStoreResult result =
+        storeTrainedInboxSmsBatch(context, trainedInboxSms, getInboxWatermark(context), false);
     persistInboxWatermark(context, result.watermarkMs);
     return result.storedCount;
   }
 
   /**
-   * Stores one inbox batch in a single transaction without persisting the
-   * watermark: the caller carries {@code watermarkMs}/{@code watermarkFrozen}
-   * across batches and persists once at sync end via
-   * {@link #persistInboxWatermark}. This preserves the whole-list semantics
-   * (watermark advances only over the contiguously succeeded prefix, frozen
-   * after the first failure) while the sync loop streams bounded batches.
+   * Stores one inbox batch in a single transaction without persisting the watermark: the caller
+   * carries {@code watermarkMs}/{@code watermarkFrozen} across batches and persists once at sync
+   * end via {@link #persistInboxWatermark}. This preserves the whole-list semantics (watermark
+   * advances only over the contiguously succeeded prefix, frozen after the first failure) while the
+   * sync loop streams bounded batches.
    */
-  public static InboxStoreResult storeTrainedInboxSmsBatch(Context context,
-      List<Map<String, String>> trainedInboxSms, long watermarkMs,
+  public static InboxStoreResult storeTrainedInboxSmsBatch(
+      Context context,
+      List<Map<String, String>> trainedInboxSms,
+      long watermarkMs,
       boolean watermarkFrozen) {
 
     long numSmsStored = 0;
@@ -440,8 +465,8 @@ public final class SmsDao {
     }
   }
 
-  public static RetrainResult storeReTrainedSms(Context context,
-      List<Map<String, String>> retrainedSmsList) {
+  public static RetrainResult storeReTrainedSms(
+      Context context, List<Map<String, String>> retrainedSmsList) {
 
     long numSmsUpdated = 0;
     long numSmsSkipped = 0;
@@ -499,12 +524,8 @@ public final class SmsDao {
       updateById(context, smsId, values);
     } else {
       String selection = DatabaseContract.Sms._ID + EQUALS_QUESTION;
-      String[] selectionArgs = { data.get(DatabaseContract.Sms._ID) };
-      db.delete(
-          DatabaseContract.Sms.TABLE_NAME,
-          selection,
-          selectionArgs
-      );
+      String[] selectionArgs = {data.get(DatabaseContract.Sms._ID)};
+      db.delete(DatabaseContract.Sms.TABLE_NAME, selection, selectionArgs);
     }
   }
 
@@ -513,15 +534,15 @@ public final class SmsDao {
     SQLiteDatabase db = AppDatabase.get(context);
 
     // delete untrained sms first
-    String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION
-        + " and "
-        + DatabaseContract.Sms._ID + " <> " + DatabaseContract.Sms.KEY_SIMILAR_TO;
-    String[] selectionArgs = { String.valueOf(categoryId) };
-    db.delete(
-        DatabaseContract.Sms.TABLE_NAME,
-        selection,
-        selectionArgs
-    );
+    String selection =
+        DatabaseContract.Sms.KEY_CATEGORY_ID
+            + EQUALS_QUESTION
+            + " and "
+            + DatabaseContract.Sms._ID
+            + " <> "
+            + DatabaseContract.Sms.KEY_SIMILAR_TO;
+    String[] selectionArgs = {String.valueOf(categoryId)};
+    db.delete(DatabaseContract.Sms.TABLE_NAME, selection, selectionArgs);
 
     // hide remaining trained sms
     ContentValues values = new ContentValues();
@@ -542,11 +563,7 @@ public final class SmsDao {
     values.put(DatabaseContract.Sms.KEY_SIMILAR_TO, 0);
     values.put(DatabaseContract.Sms.KEY_SIM_SCORE, 0.0);
 
-    db.update(
-        DatabaseContract.Sms.TABLE_NAME,
-        values,
-        null,
-        null);
+    db.update(DatabaseContract.Sms.TABLE_NAME, values, null, null);
   }
 
   static void deleteModelForCategory(Context context, long categoryId) {
@@ -561,13 +578,9 @@ public final class SmsDao {
     values.put(DatabaseContract.Sms.KEY_SIM_SCORE, 0.0);
 
     String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
-    db.update(
-        DatabaseContract.Sms.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs);
+    db.update(DatabaseContract.Sms.TABLE_NAME, values, selection, selectionArgs);
   }
 
   public static List<Map<String, String>> getCategoryIdsWithSmsCount(Context context) {
@@ -575,36 +588,34 @@ public final class SmsDao {
     List<Map<String, String>> categoryIdsWithSmsCount = new ArrayList<>();
 
     String[] projection = {
-        DatabaseContract.Sms.KEY_CATEGORY_ID,
-        DatabaseContract.Sms.KEY_READ,
-        "COUNT(" + DatabaseContract.Sms.KEY_CATEGORY_ID + ") as " + SMS_COUNT
+      DatabaseContract.Sms.KEY_CATEGORY_ID,
+      DatabaseContract.Sms.KEY_READ,
+      "COUNT(" + DatabaseContract.Sms.KEY_CATEGORY_ID + ") as " + SMS_COUNT
     };
 
     String selection = DatabaseContract.Sms.KEY_VISIBILITY + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(1) };
+    String[] selectionArgs = {String.valueOf(1)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        projection,
-        selection,
-        selectionArgs,
-        DatabaseContract.Sms.KEY_CATEGORY_ID + ", "
-            + DatabaseContract.Sms.KEY_READ,
-        null,
-        DatabaseContract.Sms.DEFAULT_SORT_ORDER
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            projection,
+            selection,
+            selectionArgs,
+            DatabaseContract.Sms.KEY_CATEGORY_ID + ", " + DatabaseContract.Sms.KEY_READ,
+            null,
+            DatabaseContract.Sms.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
-        int indexCategoryId =
-            cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_CATEGORY_ID);
+        int indexCategoryId = cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_CATEGORY_ID);
         int indexRead = cursor.getColumnIndexOrThrow(DatabaseContract.Sms.KEY_READ);
         int indexSmsCount = cursor.getColumnIndexOrThrow(SMS_COUNT);
 
         Map<String, String> categorySmsCount = new HashMap<>();
-        categorySmsCount.put(DatabaseContract.Sms.KEY_CATEGORY_ID,
-            String.valueOf(cursor.getLong(indexCategoryId)));
-        categorySmsCount.put(DatabaseContract.Sms.KEY_READ,
-            String.valueOf(cursor.getLong(indexRead)));
+        categorySmsCount.put(
+            DatabaseContract.Sms.KEY_CATEGORY_ID, String.valueOf(cursor.getLong(indexCategoryId)));
+        categorySmsCount.put(
+            DatabaseContract.Sms.KEY_READ, String.valueOf(cursor.getLong(indexRead)));
         categorySmsCount.put(SMS_COUNT, String.valueOf(cursor.getLong(indexSmsCount)));
 
         categoryIdsWithSmsCount.add(categorySmsCount);
@@ -653,14 +664,13 @@ public final class SmsDao {
     return db.delete(
         DatabaseContract.Sms.TABLE_NAME,
         DatabaseContract.Sms._ID + " IN (" + placeholders + ")",
-        selectionArgs
-    );
+        selectionArgs);
   }
 
   /**
-   * Batch delete matching the single-row contract: hide self-trained rows so
-   * their exemplar survives, delete untrained rows. Chunked for large
-   * selections and atomic across the whole batch.
+   * Batch delete matching the single-row contract: hide self-trained rows so their exemplar
+   * survives, delete untrained rows. Chunked for large selections and atomic across the whole
+   * batch.
    */
   public static int deleteSmsByIds(Context context, List<Long> ids) {
     if (ids == null || ids.isEmpty()) {
@@ -686,17 +696,29 @@ public final class SmsDao {
 
         ContentValues hidden = new ContentValues();
         hidden.put(DatabaseContract.Sms.KEY_VISIBILITY, 0);
-        affected += db.update(
-            DatabaseContract.Sms.TABLE_NAME,
-            hidden,
-            DatabaseContract.Sms._ID + " IN (" + placeholders + ") AND "
-                + DatabaseContract.Sms._ID + " = " + DatabaseContract.Sms.KEY_SIMILAR_TO,
-            selectionArgs);
-        affected += db.delete(
-            DatabaseContract.Sms.TABLE_NAME,
-            DatabaseContract.Sms._ID + " IN (" + placeholders + ") AND "
-                + DatabaseContract.Sms._ID + " != " + DatabaseContract.Sms.KEY_SIMILAR_TO,
-            selectionArgs);
+        affected +=
+            db.update(
+                DatabaseContract.Sms.TABLE_NAME,
+                hidden,
+                DatabaseContract.Sms._ID
+                    + " IN ("
+                    + placeholders
+                    + ") AND "
+                    + DatabaseContract.Sms._ID
+                    + " = "
+                    + DatabaseContract.Sms.KEY_SIMILAR_TO,
+                selectionArgs);
+        affected +=
+            db.delete(
+                DatabaseContract.Sms.TABLE_NAME,
+                DatabaseContract.Sms._ID
+                    + " IN ("
+                    + placeholders
+                    + ") AND "
+                    + DatabaseContract.Sms._ID
+                    + " != "
+                    + DatabaseContract.Sms.KEY_SIMILAR_TO,
+                selectionArgs);
       }
       db.setTransactionSuccessful();
       return affected;
@@ -708,15 +730,15 @@ public final class SmsDao {
   public static int countAll(Context context) {
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        new String[] { "COUNT(*)" },
-        null,
-        null,
-        null,
-        null,
-        null
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            new String[] {"COUNT(*)"},
+            null,
+            null,
+            null,
+            null,
+            null)) {
       if (cursor != null && cursor.moveToFirst()) {
         return cursor.getInt(0);
       }
@@ -726,20 +748,24 @@ public final class SmsDao {
 
   public static int countUnreadInCategory(Context context, long categoryId) {
 
-    String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION
-        + " AND " + DatabaseContract.Sms.KEY_READ + " = 0";
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String selection =
+        DatabaseContract.Sms.KEY_CATEGORY_ID
+            + EQUALS_QUESTION
+            + " AND "
+            + DatabaseContract.Sms.KEY_READ
+            + " = 0";
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        new String[] { "COUNT(*)" },
-        selection,
-        selectionArgs,
-        null,
-        null,
-        null
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            new String[] {"COUNT(*)"},
+            selection,
+            selectionArgs,
+            null,
+            null,
+            null)) {
       if (cursor != null && cursor.moveToFirst()) {
         return cursor.getInt(0);
       }
@@ -768,31 +794,31 @@ public final class SmsDao {
           placeholders.append(",");
         }
       }
-      updated += db.update(
-          DatabaseContract.Sms.TABLE_NAME,
-          values,
-          DatabaseContract.Sms._ID + " IN (" + placeholders + ")",
-          selectionArgs
-      );
+      updated +=
+          db.update(
+              DatabaseContract.Sms.TABLE_NAME,
+              values,
+              DatabaseContract.Sms._ID + " IN (" + placeholders + ")",
+              selectionArgs);
     }
     return updated;
   }
 
-  private static List<Map<String, String>> queryMaps(Context context, String selection,
-      String[] selectArgs) {
+  private static List<Map<String, String>> queryMaps(
+      Context context, String selection, String[] selectArgs) {
 
     List<Map<String, String>> smsList = new ArrayList<>();
 
     SQLiteDatabase db = AppDatabase.get(context);
-    try (Cursor cursor = db.query(
-        DatabaseContract.Sms.TABLE_NAME,
-        DatabaseContract.Sms.KEY_ARRAY,
-        selection,
-        selectArgs,
-        null,
-        null,
-        DatabaseContract.Sms.DEFAULT_SORT_ORDER
-    )) {
+    try (Cursor cursor =
+        db.query(
+            DatabaseContract.Sms.TABLE_NAME,
+            DatabaseContract.Sms.KEY_ARRAY,
+            selection,
+            selectArgs,
+            null,
+            null,
+            DatabaseContract.Sms.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
         smsList.add(smsMapFromCursor(cursor));
       }
@@ -842,15 +868,15 @@ public final class SmsDao {
 
     String providerIdValue = sms.get(DatabaseContract.Sms.KEY_PROVIDER_ID);
     if (providerIdValue != null && !providerIdValue.isEmpty()) {
-      try (Cursor cursor = db.query(
-          DatabaseContract.Sms.TABLE_NAME,
-          new String[] { DatabaseContract.Sms._ID },
-          DatabaseContract.Sms.KEY_PROVIDER_ID + EQUALS_QUESTION,
-          new String[] { providerIdValue },
-          null,
-          null,
-          null
-      )) {
+      try (Cursor cursor =
+          db.query(
+              DatabaseContract.Sms.TABLE_NAME,
+              new String[] {DatabaseContract.Sms._ID},
+              DatabaseContract.Sms.KEY_PROVIDER_ID + EQUALS_QUESTION,
+              new String[] {providerIdValue},
+              null,
+              null,
+              null)) {
         if (cursor != null && cursor.moveToFirst()) {
           return INSERT_DUPLICATE;
         }
@@ -858,24 +884,33 @@ public final class SmsDao {
     } else {
       // No provider_id: fall back to the content key so a boundary-window
       // re-scan does not duplicate the row.
-      StringBuilder selection = new StringBuilder(
-          DatabaseContract.Sms.KEY_PROVIDER_ID + " IS NULL");
+      StringBuilder selection =
+          new StringBuilder(DatabaseContract.Sms.KEY_PROVIDER_ID + " IS NULL");
       List<String> selectionArgs = new ArrayList<>();
-      appendEquality(selection, selectionArgs, DatabaseContract.Sms.KEY_DATE,
+      appendEquality(
+          selection,
+          selectionArgs,
+          DatabaseContract.Sms.KEY_DATE,
           sms.get(DatabaseContract.Sms.KEY_DATE));
-      appendEquality(selection, selectionArgs, DatabaseContract.Sms.KEY_ADDRESS,
+      appendEquality(
+          selection,
+          selectionArgs,
+          DatabaseContract.Sms.KEY_ADDRESS,
           sms.get(DatabaseContract.Sms.KEY_ADDRESS));
-      appendEquality(selection, selectionArgs, DatabaseContract.Sms.KEY_BODY,
+      appendEquality(
+          selection,
+          selectionArgs,
+          DatabaseContract.Sms.KEY_BODY,
           sms.get(DatabaseContract.Sms.KEY_BODY));
-      try (Cursor cursor = db.query(
-          DatabaseContract.Sms.TABLE_NAME,
-          new String[] { DatabaseContract.Sms._ID },
-          selection.toString(),
-          selectionArgs.toArray(new String[0]),
-          null,
-          null,
-          null
-      )) {
+      try (Cursor cursor =
+          db.query(
+              DatabaseContract.Sms.TABLE_NAME,
+              new String[] {DatabaseContract.Sms._ID},
+              selection.toString(),
+              selectionArgs.toArray(new String[0]),
+              null,
+              null,
+              null)) {
         if (cursor != null && cursor.moveToFirst()) {
           return INSERT_DUPLICATE;
         }
@@ -884,15 +919,11 @@ public final class SmsDao {
 
     ContentValues values = contentValuesFromMap(sms);
     return db.insertWithOnConflict(
-        DatabaseContract.Sms.TABLE_NAME,
-        null,
-        values,
-        SQLiteDatabase.CONFLICT_IGNORE
-    );
+        DatabaseContract.Sms.TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE);
   }
 
-  private static void appendEquality(StringBuilder selection, List<String> selectionArgs,
-      String column, String value) {
+  private static void appendEquality(
+      StringBuilder selection, List<String> selectionArgs, String column, String value) {
     if (value == null) {
       selection.append(" AND ").append(column).append(" IS NULL");
     } else {
@@ -912,101 +943,59 @@ public final class SmsDao {
     ContentValues values = contentValuesFromMap(sms);
 
     String selection = DatabaseContract.Sms._ID + EQUALS_QUESTION;
-    String[] selectionArgs =
-        { String.valueOf(Long.parseLong(sms.get(DatabaseContract.Sms._ID))) };
+    String[] selectionArgs = {String.valueOf(Long.parseLong(sms.get(DatabaseContract.Sms._ID)))};
 
-    return db.update(
-        DatabaseContract.Sms.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    return db.update(DatabaseContract.Sms.TABLE_NAME, values, selection, selectionArgs);
   }
 
   private static void updateById(Context context, long smsId, ContentValues values) {
 
     String selection = DatabaseContract.Sms._ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(smsId) };
+    String[] selectionArgs = {String.valueOf(smsId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    db.update(
-        DatabaseContract.Sms.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    db.update(DatabaseContract.Sms.TABLE_NAME, values, selection, selectionArgs);
   }
 
-  private static void updateByCategoryId(Context context, long categoryId,
-      ContentValues values) {
+  private static void updateByCategoryId(Context context, long categoryId, ContentValues values) {
 
     String selection = DatabaseContract.Sms.KEY_CATEGORY_ID + EQUALS_QUESTION;
-    String[] selectionArgs = { String.valueOf(categoryId) };
+    String[] selectionArgs = {String.valueOf(categoryId)};
 
     SQLiteDatabase db = AppDatabase.get(context);
-    db.update(
-        DatabaseContract.Sms.TABLE_NAME,
-        values,
-        selection,
-        selectionArgs
-    );
+    db.update(DatabaseContract.Sms.TABLE_NAME, values, selection, selectionArgs);
   }
 
   private static ContentValues contentValuesFromMap(Map<String, String> sms) {
 
     ContentValues values = new ContentValues();
     values.put(
-        DatabaseContract.Sms.KEY_DATE,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_DATE))
-    );
+        DatabaseContract.Sms.KEY_DATE, Long.parseLong(sms.get(DatabaseContract.Sms.KEY_DATE)));
     values.put(
-        DatabaseContract.Sms.KEY_PERSON,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_PERSON))
-    );
+        DatabaseContract.Sms.KEY_PERSON, Long.parseLong(sms.get(DatabaseContract.Sms.KEY_PERSON)));
     values.put(
-        DatabaseContract.Sms.KEY_READ,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_READ))
-    );
+        DatabaseContract.Sms.KEY_READ, Long.parseLong(sms.get(DatabaseContract.Sms.KEY_READ)));
     values.put(
-        DatabaseContract.Sms.KEY_SEEN,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_SEEN))
-    );
-    values.put(
-        DatabaseContract.Sms.KEY_SUBJECT,
-        sms.get(DatabaseContract.Sms.KEY_SUBJECT)
-    );
-    values.put(
-        DatabaseContract.Sms.KEY_BODY,
-        sms.get(DatabaseContract.Sms.KEY_BODY)
-    );
-    values.put(
-        DatabaseContract.Sms.KEY_CLEANED_SMS,
-        sms.get(DatabaseContract.Sms.KEY_CLEANED_SMS)
-    );
+        DatabaseContract.Sms.KEY_SEEN, Long.parseLong(sms.get(DatabaseContract.Sms.KEY_SEEN)));
+    values.put(DatabaseContract.Sms.KEY_SUBJECT, sms.get(DatabaseContract.Sms.KEY_SUBJECT));
+    values.put(DatabaseContract.Sms.KEY_BODY, sms.get(DatabaseContract.Sms.KEY_BODY));
+    values.put(DatabaseContract.Sms.KEY_CLEANED_SMS, sms.get(DatabaseContract.Sms.KEY_CLEANED_SMS));
     values.put(
         DatabaseContract.Sms.KEY_VISIBILITY,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_VISIBILITY))
-    );
+        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_VISIBILITY)));
     values.put(
         DatabaseContract.Sms.KEY_SENDER_TYPE,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_SENDER_TYPE))
-    );
-    values.put(
-        DatabaseContract.Sms.KEY_ADDRESS,
-        sms.get(DatabaseContract.Sms.KEY_ADDRESS)
-    );
+        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_SENDER_TYPE)));
+    values.put(DatabaseContract.Sms.KEY_ADDRESS, sms.get(DatabaseContract.Sms.KEY_ADDRESS));
     values.put(
         DatabaseContract.Sms.KEY_SIMILAR_TO,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_SIMILAR_TO))
-    );
+        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_SIMILAR_TO)));
     values.put(
         DatabaseContract.Sms.KEY_SIM_SCORE,
-        Double.parseDouble(sms.get(DatabaseContract.Sms.KEY_SIM_SCORE))
-    );
+        Double.parseDouble(sms.get(DatabaseContract.Sms.KEY_SIM_SCORE)));
     values.put(
         DatabaseContract.Sms.KEY_CATEGORY_ID,
-        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_CATEGORY_ID))
-    );
+        Long.parseLong(sms.get(DatabaseContract.Sms.KEY_CATEGORY_ID)));
     String providerId = sms.get(DatabaseContract.Sms.KEY_PROVIDER_ID);
     if (providerId != null && !providerId.isEmpty()) {
       values.put(DatabaseContract.Sms.KEY_PROVIDER_ID, Long.parseLong(providerId));

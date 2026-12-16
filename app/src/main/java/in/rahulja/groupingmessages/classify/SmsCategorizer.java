@@ -8,13 +8,13 @@ import org.simmetrics.StringMetric;
 import org.simmetrics.metrics.Levenshtein;
 
 /**
- * Mode-based scoring for the 1-NN categorization pipeline. A Batch precomputes
- * per-candidate features once (tf-idf vectors + char trigram profiles over a
- * corpus) and scores any number of query messages against it.
+ * Mode-based scoring for the 1-NN categorization pipeline. A Batch precomputes per-candidate
+ * features once (tf-idf vectors + char trigram profiles over a corpus) and scores any number of
+ * query messages against it.
  *
- * Modes: balanced = 0.6 word-cosine + 0.4 char-trigram-dice; wordsOnly = 1/0;
- * charactersOnly = 0/1; legacyLevenshtein = whole-string simmetrics Levenshtein
- * (semantics of the historical default pipeline).
+ * <p>Modes: balanced = 0.6 word-cosine + 0.4 char-trigram-dice; wordsOnly = 1/0; charactersOnly =
+ * 0/1; legacyLevenshtein = whole-string simmetrics Levenshtein (semantics of the historical default
+ * pipeline).
  */
 public final class SmsCategorizer {
 
@@ -33,9 +33,9 @@ public final class SmsCategorizer {
   }
 
   /**
-   * Maps stored preference values to a supported mode. Legacy stored values
-   * levenshtein/jaroWinkler map to legacyLevenshtein so their threshold
-   * semantics stay valid; unset or stale values fall back to balanced.
+   * Maps stored preference values to a supported mode. Legacy stored values levenshtein/jaroWinkler
+   * map to legacyLevenshtein so their threshold semantics stay valid; unset or stale values fall
+   * back to balanced.
    */
   public static String resolveMode(String storedPrefValue) {
     if (storedPrefValue == null || storedPrefValue.isEmpty()) {
@@ -56,16 +56,16 @@ public final class SmsCategorizer {
   }
 
   /**
-   * Default threshold percent per mode: hybrid scores live on a lower absolute
-   * scale than whole-string similarity, so balanced-family modes re-baseline to
-   * 25 while legacyLevenshtein keeps the historical default of 80.
+   * Default threshold percent per mode: hybrid scores live on a lower absolute scale than
+   * whole-string similarity, so balanced-family modes re-baseline to 25 while legacyLevenshtein
+   * keeps the historical default of 80.
    */
   public static int defaultThresholdPercent(String mode) {
     return MODE_LEGACY_LEVENSHTEIN.equals(mode) ? 80 : 25;
   }
 
-  public static Map<String, Integer> buildDocumentFrequency(List<String> documents,
-      TextVectorizer vectorizer) {
+  public static Map<String, Integer> buildDocumentFrequency(
+      List<String> documents, TextVectorizer vectorizer) {
     Map<String, Integer> documentFrequency = new LinkedHashMap<>();
     if (documents == null) {
       return documentFrequency;
@@ -91,10 +91,15 @@ public final class SmsCategorizer {
     private final long corpusSize;
     private final StringMetric legacyMetric;
 
-    private Batch(String mode, TextVectorizer vectorizer, List<String> candidateTexts,
+    private Batch(
+        String mode,
+        TextVectorizer vectorizer,
+        List<String> candidateTexts,
         List<Map<String, Double>> candidateVectors,
         List<Map<String, Integer>> candidateProfiles,
-        Map<String, Integer> documentFrequency, long corpusSize, StringMetric legacyMetric) {
+        Map<String, Integer> documentFrequency,
+        long corpusSize,
+        StringMetric legacyMetric) {
       this.mode = mode;
       this.vectorizer = vectorizer;
       this.candidateTexts = candidateTexts;
@@ -111,24 +116,24 @@ public final class SmsCategorizer {
     }
 
     /**
-     * Builds candidate features against an explicit IDF corpus. Use this when
-     * the documents being scored are not the corpus that defines IDF — for
-     * example, re-scoring stored SMS against the user's trained exemplars.
-     * <p>Caller must not mutate {@code corpusTexts} or {@code candidateTexts}
-     * after calling this method.</p>
+     * Builds candidate features against an explicit IDF corpus. Use this when the documents being
+     * scored are not the corpus that defines IDF — for example, re-scoring stored SMS against the
+     * user's trained exemplars.
+     *
+     * <p>Caller must not mutate {@code corpusTexts} or {@code candidateTexts} after calling this
+     * method.
      */
-    public static Batch build(List<String> corpusTexts, List<String> candidateTexts,
-        List<String> stopwords, String mode) {
-      List<String> corpus = corpusTexts == null
-          ? new ArrayList<String>()
-          : corpusTexts;
-      List<String> candidates = candidateTexts == null
-          ? new ArrayList<String>()
-          : candidateTexts;
+    public static Batch build(
+        List<String> corpusTexts,
+        List<String> candidateTexts,
+        List<String> stopwords,
+        String mode) {
+      List<String> corpus = corpusTexts == null ? new ArrayList<String>() : corpusTexts;
+      List<String> candidates = candidateTexts == null ? new ArrayList<String>() : candidateTexts;
       TextVectorizer vectorizer = new TextVectorizer(stopwords);
       if (MODE_LEGACY_LEVENSHTEIN.equals(mode)) {
-        return new Batch(mode, vectorizer, candidates, null, null, null,
-            candidates.size(), new Levenshtein());
+        return new Batch(
+            mode, vectorizer, candidates, null, null, null, candidates.size(), new Levenshtein());
       }
       Map<String, Integer> documentFrequency = buildDocumentFrequency(corpus, vectorizer);
       long corpusSize = corpus.size();
@@ -139,8 +144,8 @@ public final class SmsCategorizer {
         vectors.add(vectorizer.tfIdfVector(candidates.get(i), documentFrequency, corpusSize));
         profiles.add(CharTrigramProfile.of(TextVectorizer.normalize(candidates.get(i))));
       }
-      return new Batch(mode, vectorizer, candidates, vectors, profiles,
-          documentFrequency, corpusSize, null);
+      return new Batch(
+          mode, vectorizer, candidates, vectors, profiles, documentFrequency, corpusSize, null);
     }
 
     public int size() {
@@ -152,8 +157,8 @@ public final class SmsCategorizer {
     }
 
     /**
-     * Scores the cleaned query message against every candidate in pipeline
-     * order. Index i corresponds to the i-th candidate passed to build.
+     * Scores the cleaned query message against every candidate in pipeline order. Index i
+     * corresponds to the i-th candidate passed to build.
      */
     public double[] scores(String queryCleanedText) {
       double[] scores = new double[candidateTexts.size()];

@@ -4,9 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import org.junit.Before;
-import org.junit.Test;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -15,6 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.junit.Before;
+import org.junit.Test;
 
 public class EngineCoreTest {
 
@@ -24,19 +23,22 @@ public class EngineCoreTest {
   private static final double THRESHOLD = 0.20;
   private static final String UNKNOWN = "Unknown";
 
-  private static final List<String> STOPWORDS = Collections.unmodifiableList(Arrays.asList(
-      "without", "see", "unless", "due", "also", "must", "might", "like", "will", "may", "can",
-      "much", "every", "the", "in", "other", "this", "many", "any", "an", "or", "for", "is", "a",
-      "about", "above", "after", "again", "against", "all", "am", "and", "are", "as", "at", "be",
-      "because", "been", "before", "being", "below", "between", "both", "but", "by", "cant",
-      "cannot", "could", "did", "didnt", "do", "does", "doesnt", "doing", "dont", "down", "each",
-      "few", "from", "had", "has", "have", "having", "he", "her", "here", "hers", "him", "his",
-      "how", "if", "into", "it", "its", "itself", "lets", "me", "more", "most", "my", "myself",
-      "no", "nor", "not", "of", "off", "on", "once", "only", "our", "out", "over", "own", "same",
-      "she", "should", "so", "some", "such", "than", "that", "their", "them", "then", "there",
-      "these", "they", "those", "through", "to", "too", "under", "until", "up", "very", "was",
-      "we", "well", "were", "what", "when", "where", "which", "while", "who", "whom", "why",
-      "with", "would", "you", "your", "yours"));
+  private static final List<String> STOPWORDS =
+      Collections.unmodifiableList(
+          Arrays.asList(
+              "without", "see", "unless", "due", "also", "must", "might", "like", "will", "may",
+              "can", "much", "every", "the", "in", "other", "this", "many", "any", "an", "or",
+              "for", "is", "a", "about", "above", "after", "again", "against", "all", "am", "and",
+              "are", "as", "at", "be", "because", "been", "before", "being", "below", "between",
+              "both", "but", "by", "cant", "cannot", "could", "did", "didnt", "do", "does",
+              "doesnt", "doing", "dont", "down", "each", "few", "from", "had", "has", "have",
+              "having", "he", "her", "here", "hers", "him", "his", "how", "if", "into", "it", "its",
+              "itself", "lets", "me", "more", "most", "my", "myself", "no", "nor", "not", "of",
+              "off", "on", "once", "only", "our", "out", "over", "own", "same", "she", "should",
+              "so", "some", "such", "than", "that", "their", "them", "then", "there", "these",
+              "they", "those", "through", "to", "too", "under", "until", "up", "very", "was", "we",
+              "well", "were", "what", "when", "where", "which", "while", "who", "whom", "why",
+              "with", "would", "you", "your", "yours"));
 
   private TextVectorizer vectorizer;
 
@@ -57,19 +59,22 @@ public class EngineCoreTest {
     return documentFrequency;
   }
 
-  private static String[] classify(TextVectorizer vectorizer,
-      Map<String, List<String>> trainingCorpus, Map<String, Integer> documentFrequency,
-      long corpusSize, String message) {
+  private static String[] classify(
+      TextVectorizer vectorizer,
+      Map<String, List<String>> trainingCorpus,
+      Map<String, Integer> documentFrequency,
+      long corpusSize,
+      String message) {
     Map<String, Double> messageVector =
         vectorizer.tfIdfVector(message, documentFrequency, corpusSize);
-    Map<String, Integer> messageProfile =
-        CharTrigramProfile.of(TextVectorizer.normalize(message));
+    Map<String, Integer> messageProfile = CharTrigramProfile.of(TextVectorizer.normalize(message));
     String bestCategory = UNKNOWN;
     double bestScore = 0.0;
     for (Map.Entry<String, List<String>> entry : trainingCorpus.entrySet()) {
       for (String exemplar : entry.getValue()) {
-        double score = hybridScore(vectorizer, documentFrequency, corpusSize, messageVector,
-            messageProfile, exemplar);
+        double score =
+            hybridScore(
+                vectorizer, documentFrequency, corpusSize, messageVector, messageProfile, exemplar);
         if (score >= bestScore) {
           bestScore = score;
           bestCategory = entry.getKey();
@@ -82,13 +87,19 @@ public class EngineCoreTest {
     return new String[] {bestCategory, String.valueOf(bestScore)};
   }
 
-  private static double hybridScore(TextVectorizer vectorizer,
-      Map<String, Integer> documentFrequency, long corpusSize,
-      Map<String, Double> messageVector, Map<String, Integer> messageProfile, String exemplar) {
-    double wordScore = TextVectorizer.cosine(messageVector,
-        vectorizer.tfIdfVector(exemplar, documentFrequency, corpusSize));
-    double charScore = CharTrigramProfile.dice(messageProfile,
-        CharTrigramProfile.of(TextVectorizer.normalize(exemplar)));
+  private static double hybridScore(
+      TextVectorizer vectorizer,
+      Map<String, Integer> documentFrequency,
+      long corpusSize,
+      Map<String, Double> messageVector,
+      Map<String, Integer> messageProfile,
+      String exemplar) {
+    double wordScore =
+        TextVectorizer.cosine(
+            messageVector, vectorizer.tfIdfVector(exemplar, documentFrequency, corpusSize));
+    double charScore =
+        CharTrigramProfile.dice(
+            messageProfile, CharTrigramProfile.of(TextVectorizer.normalize(exemplar)));
     return WORD_WEIGHT * wordScore + CHAR_WEIGHT * charScore;
   }
 
@@ -110,8 +121,7 @@ public class EngineCoreTest {
       assertTrue(referenceVector.containsKey("login"));
       assertTrue(referenceVector.containsKey("otp"));
       assertFalse(referenceVector.containsKey("is"));
-      assertEquals(referenceVector,
-          vectorizer.tfIdfVector("LOGIN OTP IS 1234", null, 5));
+      assertEquals(referenceVector, vectorizer.tfIdfVector("LOGIN OTP IS 1234", null, 5));
     } finally {
       Locale.setDefault(originalLocale);
     }
@@ -162,10 +172,8 @@ public class EngineCoreTest {
   @Test
   public void diceWithEmptyProfileIsZero() {
     Map<String, Integer> profile = CharTrigramProfile.of("_ok_");
-    assertEquals(0.0, CharTrigramProfile.dice(
-        CharTrigramProfile.of(""), profile), DELTA);
-    assertEquals(0.0, CharTrigramProfile.dice(profile,
-        CharTrigramProfile.of("")), DELTA);
+    assertEquals(0.0, CharTrigramProfile.dice(CharTrigramProfile.of(""), profile), DELTA);
+    assertEquals(0.0, CharTrigramProfile.dice(profile, CharTrigramProfile.of("")), DELTA);
   }
 
   @Test
@@ -185,16 +193,16 @@ public class EngineCoreTest {
   public void diceBeatsWordCosineOnTypos() {
     String clean = "meeting tomorrow ok";
     String typo = TextVectorizer.normalize("meetng tommrw ok");
-    double charScore = CharTrigramProfile.dice(
-        CharTrigramProfile.of(clean), CharTrigramProfile.of(typo));
+    double charScore =
+        CharTrigramProfile.dice(CharTrigramProfile.of(clean), CharTrigramProfile.of(typo));
     Map<String, Integer> documentFrequency =
         buildDocumentFrequency(Arrays.asList(clean, typo, "ok fine done"));
-    double wordScore = TextVectorizer.cosine(
-        vectorizer.tfIdfVector(clean, documentFrequency, 3),
-        vectorizer.tfIdfVector(typo, documentFrequency, 3));
+    double wordScore =
+        TextVectorizer.cosine(
+            vectorizer.tfIdfVector(clean, documentFrequency, 3),
+            vectorizer.tfIdfVector(typo, documentFrequency, 3));
     assertTrue("expected dice " + charScore + " > 0.5", charScore > 0.5);
-    assertTrue("expected word cosine " + wordScore + " < dice " + charScore,
-        wordScore < charScore);
+    assertTrue("expected word cosine " + wordScore + " < dice " + charScore, wordScore < charScore);
   }
 
   @Test
@@ -240,14 +248,19 @@ public class EngineCoreTest {
     StringBuilder table = new StringBuilder();
     boolean allCorrect = true;
     for (Map.Entry<String, String> expectation : expectations.entrySet()) {
-      String[] result = classify(vectorizer, corpus, documentFrequency, corpusSize,
-          expectation.getKey());
-      boolean correct = expectation.getValue().equals(result[0]) && THRESHOLD <= Double
-          .parseDouble(result[1]);
+      String[] result =
+          classify(vectorizer, corpus, documentFrequency, corpusSize, expectation.getKey());
+      boolean correct =
+          expectation.getValue().equals(result[0]) && THRESHOLD <= Double.parseDouble(result[1]);
       allCorrect &= correct;
-      table.append(String.format("%-58s -> %-10s score=%-8s expected %-10s %s%n",
-          "\"" + expectation.getKey() + "\"", result[0], result[1], expectation.getValue(),
-          correct ? "PASS" : "FAIL"));
+      table.append(
+          String.format(
+              "%-58s -> %-10s score=%-8s expected %-10s %s%n",
+              "\"" + expectation.getKey() + "\"",
+              result[0],
+              result[1],
+              expectation.getValue(),
+              correct ? "PASS" : "FAIL"));
     }
     System.out.println("=== Seeded corpus accuracy ===");
     System.out.print(table);
@@ -264,15 +277,16 @@ public class EngineCoreTest {
     Map<String, Integer> documentFrequency = buildDocumentFrequency(documents);
     long corpusSize = documents.size();
 
-    List<String> unrelated = Arrays.asList(
-        "quick brown fox jumps over lazy dog near riverside",
-        "lorem ipsum dolor sit amet consectetur adipiscing elit sed",
-        "weather nice today enjoy your day friend");
+    List<String> unrelated =
+        Arrays.asList(
+            "quick brown fox jumps over lazy dog near riverside",
+            "lorem ipsum dolor sit amet consectetur adipiscing elit sed",
+            "weather nice today enjoy your day friend");
     for (String message : unrelated) {
       String[] result = classify(vectorizer, corpus, documentFrequency, corpusSize, message);
       double bestScore = Double.parseDouble(result[1]);
-      System.out.println("=== Fallback: \"" + message + "\" -> " + result[0]
-          + " score=" + result[1]);
+      System.out.println(
+          "=== Fallback: \"" + message + "\" -> " + result[0] + " score=" + result[1]);
       assertEquals(UNKNOWN, result[0]);
       assertTrue("expected best score " + bestScore + " below threshold", bestScore < THRESHOLD);
     }
@@ -293,20 +307,28 @@ public class EngineCoreTest {
     assertEquals(firstRun, secondRun);
   }
 
-  private Map<String, List<Double>> scoreAll(Map<String, List<String>> corpus,
-      Map<String, Integer> documentFrequency, long corpusSize) {
+  private Map<String, List<Double>> scoreAll(
+      Map<String, List<String>> corpus, Map<String, Integer> documentFrequency, long corpusSize) {
     Map<String, List<Double>> scores = new LinkedHashMap<>();
     for (Map.Entry<String, String> expectation : TrainingCorpus.unseenExpectations().entrySet()) {
       List<Double> perCategory = new ArrayList<>();
-      Map<String, Double> messageVector = vectorizer.tfIdfVector(expectation.getKey(),
-          documentFrequency, corpusSize);
+      Map<String, Double> messageVector =
+          vectorizer.tfIdfVector(expectation.getKey(), documentFrequency, corpusSize);
       Map<String, Integer> messageProfile =
           CharTrigramProfile.of(TextVectorizer.normalize(expectation.getKey()));
       for (Map.Entry<String, List<String>> category : corpus.entrySet()) {
         double best = 0.0;
         for (String exemplar : category.getValue()) {
-          best = Math.max(best, hybridScore(vectorizer, documentFrequency, corpusSize,
-              messageVector, messageProfile, exemplar));
+          best =
+              Math.max(
+                  best,
+                  hybridScore(
+                      vectorizer,
+                      documentFrequency,
+                      corpusSize,
+                      messageVector,
+                      messageProfile,
+                      exemplar));
         }
         perCategory.add(best);
       }
@@ -317,27 +339,34 @@ public class EngineCoreTest {
 
   private static final class TrainingCorpus {
 
-    private TrainingCorpus() {
-    }
+    private TrainingCorpus() {}
 
     static Map<String, List<String>> exemplars() {
       Map<String, List<String>> corpus = new LinkedHashMap<>();
-      corpus.put("OTP", Arrays.asList(
-          "use 123456 to login to your account do not share this otp with anyone",
-          "your one time password is 456789 valid for 10 minutes only",
-          "987654 is your verification code for secure account access"));
-      corpus.put("Bank", Arrays.asList(
-          "rs 2500 debited from account xx1234 on 12 05 available balance rs 15000",
-          "your account xx9876 credited with rs 5000 on 15 06 ref no 223344",
-          "rs 12000 spent on debit card ending 4321 at amazon on 03 07"));
-      corpus.put("Promo", Arrays.asList(
-          "get flat 50 percent off on all orders today limited time offer shop now",
-          "mega sale up to 70 percent discount on shoes and fashion grab the deal now",
-          "exclusive offer buy one get one free only for premium members this weekend"));
-      corpus.put("Personal", Arrays.asList(
-          "hey are you coming to the party tonight let me know soon",
-          "thanks for the help yesterday really appreciate it call me when free",
-          "lunch tomorrow at the usual place see you there at 1 pm"));
+      corpus.put(
+          "OTP",
+          Arrays.asList(
+              "use 123456 to login to your account do not share this otp with anyone",
+              "your one time password is 456789 valid for 10 minutes only",
+              "987654 is your verification code for secure account access"));
+      corpus.put(
+          "Bank",
+          Arrays.asList(
+              "rs 2500 debited from account xx1234 on 12 05 available balance rs 15000",
+              "your account xx9876 credited with rs 5000 on 15 06 ref no 223344",
+              "rs 12000 spent on debit card ending 4321 at amazon on 03 07"));
+      corpus.put(
+          "Promo",
+          Arrays.asList(
+              "get flat 50 percent off on all orders today limited time offer shop now",
+              "mega sale up to 70 percent discount on shoes and fashion grab the deal now",
+              "exclusive offer buy one get one free only for premium members this weekend"));
+      corpus.put(
+          "Personal",
+          Arrays.asList(
+              "hey are you coming to the party tonight let me know soon",
+              "thanks for the help yesterday really appreciate it call me when free",
+              "lunch tomorrow at the usual place see you there at 1 pm"));
       return corpus;
     }
 

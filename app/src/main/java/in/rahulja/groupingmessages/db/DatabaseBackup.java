@@ -19,10 +19,9 @@ import java.util.function.LongSupplier;
 /**
  * Exports and imports the application database file to/from external storage.
  *
- * <p>Both operations swap the live database file, so each one holds
- * {@code synchronized (AppDatabase.class)} for its entire duration: the DB is
- * closed for the whole swap and must have no in-flight readers (see the
- * contract documented on {@link AppDatabase#get(Context)}).
+ * <p>Both operations swap the live database file, so each one holds {@code synchronized
+ * (AppDatabase.class)} for its entire duration: the DB is closed for the whole swap and must have
+ * no in-flight readers (see the contract documented on {@link AppDatabase#get(Context)}).
  */
 public final class DatabaseBackup {
 
@@ -36,8 +35,8 @@ public final class DatabaseBackup {
   private static final String WAL_SUFFIX = "-wal";
   private static final String SHM_SUFFIX = "-shm";
   private static final String SQLITE_HEADER = "SQLite format 3\u0000";
-  private static final byte[] MAGIC_V1_BYTES = { 'G', 'M', 'B', 'K', '1' };
-  private static final byte[] MAGIC_V2_BYTES = { 'G', 'M', 'B', 'K', '2' };
+  private static final byte[] MAGIC_V1_BYTES = {'G', 'M', 'B', 'K', '1'};
+  private static final byte[] MAGIC_V2_BYTES = {'G', 'M', 'B', 'K', '2'};
   private static final int PEEK_BYTES = 100;
   private static final long BASE_IMPORT_BOUND_BYTES = 16L * 1024 * 1024;
 
@@ -45,10 +44,9 @@ public final class DatabaseBackup {
   static volatile LongSupplier usableSpaceProbe;
 
   /**
-   * The candidate was already renamed over the live file (install succeeded)
-   * but reopening the database afterwards failed. Distinct from an import
-   * failure: the backup IS installed, so callers must not report failure or
-   * invite a re-import over it.
+   * The candidate was already renamed over the live file (install succeeded) but reopening the
+   * database afterwards failed. Distinct from an import failure: the backup IS installed, so
+   * callers must not report failure or invite a re-import over it.
    */
   public static final class InstalledButCouldNotOpenException extends IOException {
     public InstalledButCouldNotOpenException(String message, Throwable cause) {
@@ -62,14 +60,13 @@ public final class DatabaseBackup {
     V2_ENCRYPTED
   }
 
-  private DatabaseBackup() {
-  }
+  private DatabaseBackup() {}
 
   /**
    * Overwrites the live database with the backup file.
    *
-   * @throws IOException if external storage is unavailable or copying fails;
-   *     the live database may then be closed but its previous content stays intact
+   * @throws IOException if external storage is unavailable or copying fails; the live database may
+   *     then be closed but its previous content stays intact
    */
   public static void importDb(Context context) throws IOException {
     // Hold the AppDatabase lock for the whole copy+install so the first-open
@@ -105,9 +102,8 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Writes a consistent copy of the live database to {@code out}. The caller
-   * owns the stream. The destination is usually a Storage Access Framework
-   * document chosen by the user.
+   * Writes a consistent copy of the live database to {@code out}. The caller owns the stream. The
+   * destination is usually a Storage Access Framework document chosen by the user.
    */
   public static void exportTo(Context context, OutputStream out) throws IOException {
     synchronized (AppDatabase.class) {
@@ -131,8 +127,8 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Writes the live database as an encrypted container. The caller owns the
-   * stream. Keep the passphrase in memory only; it is never written to disk.
+   * Writes the live database as an encrypted container. The caller owns the stream. Keep the
+   * passphrase in memory only; it is never written to disk.
    */
   public static void exportEncryptedTo(Context context, OutputStream out, char[] passphrase)
       throws IOException {
@@ -156,10 +152,9 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Installs a database from {@code in} after validating it on a scratch copy.
-   * The live database is not touched until validation passes. Accepts plaintext
-   * SQLite for backward compatibility and the encrypted container when a
-   * passphrase is supplied.
+   * Installs a database from {@code in} after validating it on a scratch copy. The live database is
+   * not touched until validation passes. Accepts plaintext SQLite for backward compatibility and
+   * the encrypted container when a passphrase is supplied.
    */
   public static void importFrom(Context context, InputStream in) throws IOException {
     importFrom(context, in, null);
@@ -200,8 +195,7 @@ public final class DatabaseBackup {
       if (startsWith(peek, peekCount, MAGIC_V2_BYTES)) {
         kind = ImportKind.V2_ENCRYPTED;
         declaredBytes = peekCount >= 17 ? readBe64(peek, 9) : -1L;
-        boundBytes = Math.max(4 * liveBytes + BASE_IMPORT_BOUND_BYTES,
-            Math.max(declaredBytes, 0L));
+        boundBytes = Math.max(4 * liveBytes + BASE_IMPORT_BOUND_BYTES, Math.max(declaredBytes, 0L));
       } else if (startsWith(peek, peekCount, MAGIC_V1_BYTES)) {
         // Legacy container carries no declared length: free-space bound only.
         kind = ImportKind.LEGACY_ENCRYPTED;
@@ -213,14 +207,17 @@ public final class DatabaseBackup {
         boundBytes = Math.max(4 * liveBytes + BASE_IMPORT_BOUND_BYTES, declaredBytes);
       }
 
-      long counted = countedCopy(in, container, peek, peekCount,
-          boundBytes, freeThreshold, usableDir);
+      long counted =
+          countedCopy(in, container, peek, peekCount, boundBytes, freeThreshold, usableDir);
 
       File databaseToInstall;
       if (kind == ImportKind.PLAIN) {
         if (counted != declaredBytes) {
-          throw new IOException("Plaintext backup truncated or corrupt: header declares "
-              + declaredBytes + " bytes but got " + counted);
+          throw new IOException(
+              "Plaintext backup truncated or corrupt: header declares "
+                  + declaredBytes
+                  + " bytes but got "
+                  + counted);
         }
         databaseToInstall = container;
       } else {
@@ -233,12 +230,18 @@ public final class DatabaseBackup {
           long actualBytes = container.length();
           if (actualBytes < declaredBytes) {
             throw new BackupCrypto.TruncatedBackupException(
-                "Encrypted backup is truncated: expected " + declaredBytes
-                    + " bytes but got " + actualBytes);
+                "Encrypted backup is truncated: expected "
+                    + declaredBytes
+                    + " bytes but got "
+                    + actualBytes);
           }
           if (actualBytes > declaredBytes) {
-            throw new IOException("Encrypted backup corrupt: length mismatch (expected "
-                + declaredBytes + ", got " + actualBytes + ")");
+            throw new IOException(
+                "Encrypted backup corrupt: length mismatch (expected "
+                    + declaredBytes
+                    + ", got "
+                    + actualBytes
+                    + ")");
           }
         }
         if (passphrase == null || passphrase.length == 0) {
@@ -250,9 +253,11 @@ public final class DatabaseBackup {
         } catch (BackupCrypto.TruncatedBackupException e) {
           throw e;
         } catch (GeneralSecurityException e) {
-          throw new IOException(kind == ImportKind.V2_ENCRYPTED
-              ? "Wrong passphrase or corrupt encrypted backup"
-              : "Wrong passphrase or truncated or corrupt encrypted backup", e);
+          throw new IOException(
+              kind == ImportKind.V2_ENCRYPTED
+                  ? "Wrong passphrase or corrupt encrypted backup"
+                  : "Wrong passphrase or truncated or corrupt encrypted backup",
+              e);
         }
         verifyPlaintextPeekFile(plain);
         databaseToInstall = plain;
@@ -292,8 +297,8 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Deletes import temp files (and their sidecars) without ever throwing, so a
-   * cleanup failure after a successful rename cannot mask the install result.
+   * Deletes import temp files (and their sidecars) without ever throwing, so a cleanup failure
+   * after a successful rename cannot mask the install result.
    */
   static void cleanupImportTemps(File container, File plain) {
     deleteQuietly(container);
@@ -359,9 +364,9 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Validates the first 100 bytes of a plaintext SQLite candidate and returns
-   * the declared file size: pageSize (BE u16 @16, 1 means 65536) times
-   * pageCount (BE u32 @28). Invalid magic, page size, or page count aborts.
+   * Validates the first 100 bytes of a plaintext SQLite candidate and returns the declared file
+   * size: pageSize (BE u16 @16, 1 means 65536) times pageCount (BE u32 @28). Invalid magic, page
+   * size, or page count aborts.
    */
   private static long parsePlaintextPeek(byte[] peek, int count, String errorPrefix)
       throws IOException {
@@ -376,8 +381,11 @@ public final class DatabaseBackup {
     if (pageSize < 512 || pageSize > 65536 || (pageSize & (pageSize - 1)) != 0) {
       throw new IOException(errorPrefix + ": invalid page size " + rawPageSize);
     }
-    long pageCount = ((peek[28] & 0xFFL) << 24) | ((peek[29] & 0xFFL) << 16)
-        | ((peek[30] & 0xFFL) << 8) | (peek[31] & 0xFFL);
+    long pageCount =
+        ((peek[28] & 0xFFL) << 24)
+            | ((peek[29] & 0xFFL) << 16)
+            | ((peek[30] & 0xFFL) << 8)
+            | (peek[31] & 0xFFL);
     if (pageCount == 0) {
       throw new IOException(errorPrefix + ": zero page count");
     }
@@ -395,12 +403,19 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Copies {@code in} to {@code dest} (after the already-read {@code prefix}),
-   * counting bytes and aborting mid-copy when the size bound is exceeded or
-   * usable space drops below the snapshot threshold.
+   * Copies {@code in} to {@code dest} (after the already-read {@code prefix}), counting bytes and
+   * aborting mid-copy when the size bound is exceeded or usable space drops below the snapshot
+   * threshold.
    */
-  private static long countedCopy(InputStream in, File dest, byte[] prefix, int prefixCount,
-      long boundBytes, long freeThresholdBytes, File usableDir) throws IOException {
+  private static long countedCopy(
+      InputStream in,
+      File dest,
+      byte[] prefix,
+      int prefixCount,
+      long boundBytes,
+      long freeThresholdBytes,
+      File usableDir)
+      throws IOException {
     long total = 0;
     try (FileOutputStream out = new FileOutputStream(dest)) {
       if (prefixCount > 0) {
@@ -421,11 +436,11 @@ public final class DatabaseBackup {
     return total;
   }
 
-  private static void checkCopyLimits(long total, long boundBytes,
-      long freeThresholdBytes, File usableDir) throws IOException {
+  private static void checkCopyLimits(
+      long total, long boundBytes, long freeThresholdBytes, File usableDir) throws IOException {
     if (boundBytes >= 0 && total > boundBytes) {
-      throw new IOException("Backup exceeds maximum allowed size: "
-          + total + " bytes > " + boundBytes + " bytes");
+      throw new IOException(
+          "Backup exceeds maximum allowed size: " + total + " bytes > " + boundBytes + " bytes");
     }
     if (usableSpace(usableDir) < freeThresholdBytes) {
       throw new IOException("Insufficient free space for backup import");
@@ -433,12 +448,13 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Runs {@code PRAGMA wal_checkpoint(TRUNCATE)} on the candidate file. A busy
-   * or incomplete checkpoint aborts the install before the live DB is touched.
+   * Runs {@code PRAGMA wal_checkpoint(TRUNCATE)} on the candidate file. A busy or incomplete
+   * checkpoint aborts the install before the live DB is touched.
    */
   static void checkpointCandidate(File candidate) throws IOException {
-    try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
-        candidate.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+    try (SQLiteDatabase db =
+        SQLiteDatabase.openDatabase(
+            candidate.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
       try (Cursor cursor = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null)) {
         if (!cursor.moveToFirst()) {
           return;
@@ -447,23 +463,29 @@ public final class DatabaseBackup {
         long logFrames = cursor.getColumnCount() > 1 ? cursor.getLong(1) : 0L;
         long checkpointed = cursor.getColumnCount() > 2 ? cursor.getLong(2) : logFrames;
         if (busy != 0 || checkpointed < logFrames) {
-          throw new IOException("Backup wal_checkpoint busy/incomplete (busy=" + busy
-              + ", checkpointed=" + checkpointed + "/" + logFrames
-              + "); live database untouched, retry");
+          throw new IOException(
+              "Backup wal_checkpoint busy/incomplete (busy="
+                  + busy
+                  + ", checkpointed="
+                  + checkpointed
+                  + "/"
+                  + logFrames
+                  + "); live database untouched, retry");
         }
       }
     } catch (android.database.sqlite.SQLiteDatabaseLockedException e) {
-      throw new IOException("Backup wal_checkpoint busy (database is locked); "
-          + "live database untouched, retry", e);
+      throw new IOException(
+          "Backup wal_checkpoint busy (database is locked); " + "live database untouched, retry",
+          e);
     } catch (android.database.sqlite.SQLiteException e) {
       throw new IOException("Backup wal_checkpoint failed", e);
     }
   }
 
   /**
-   * Installs a validated candidate: checkpoint it, close the live DB, drop
-   * live WAL/SHM sidecars, atomically rename the sibling over the live file,
-   * then reopen (the helper seed in onOpen runs only after install).
+   * Installs a validated candidate: checkpoint it, close the live DB, drop live WAL/SHM sidecars,
+   * atomically rename the sibling over the live file, then reopen (the helper seed in onOpen runs
+   * only after install).
    */
   private static void installCandidate(Context context, File candidate, File liveDb)
       throws IOException {
@@ -498,36 +520,41 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Raw readonly validation of a candidate backup against its declared
-   * schema version (supported user_version 1..DATABASE_VERSION). Rejects
-   * foreign files missing a table, a per-version column, or the pinned
-   * category _ID=1 row, naming the offending version/table/column.
-   * Column sets must match the declared version exactly: future columns on
-   * an older-declared file are rejected by name (extras listed), since
-   * installing one would brick-loop on duplicate-column ALTERs at upgrade.
-   * Task 4 import sequencing calls this before any helper open or install.
+   * Raw readonly validation of a candidate backup against its declared schema version (supported
+   * user_version 1..DATABASE_VERSION). Rejects foreign files missing a table, a per-version column,
+   * or the pinned category _ID=1 row, naming the offending version/table/column. Column sets must
+   * match the declared version exactly: future columns on an older-declared file are rejected by
+   * name (extras listed), since installing one would brick-loop on duplicate-column ALTERs at
+   * upgrade. Task 4 import sequencing calls this before any helper open or install.
    */
   public static void validateBackupFile(File file) throws IOException {
     verifySqliteHeader(file);
-    try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
-        file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY)) {
+    try (SQLiteDatabase db =
+        SQLiteDatabase.openDatabase(file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY)) {
       int version = db.getVersion();
       if (version < 1 || version > DatabaseContract.DATABASE_VERSION) {
-        throw new IOException("Unsupported backup schema version: " + version
-            + " (supported: 1.." + DatabaseContract.DATABASE_VERSION + ")");
+        throw new IOException(
+            "Unsupported backup schema version: "
+                + version
+                + " (supported: 1.."
+                + DatabaseContract.DATABASE_VERSION
+                + ")");
       }
       try (Cursor cursor = db.rawQuery("PRAGMA integrity_check", null)) {
         if (!cursor.moveToFirst() || !"ok".equalsIgnoreCase(cursor.getString(0))) {
           throw new IOException("Backup failed SQLite integrity check");
         }
       }
-      for (String table : new String[] {
-          DatabaseContract.Sms.TABLE_NAME,
-          DatabaseContract.Category.TABLE_NAME,
-          DatabaseContract.Config.TABLE_NAME
-      }) {
-        try (Cursor cursor = db.rawQuery(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", new String[] {table})) {
+      for (String table :
+          new String[] {
+            DatabaseContract.Sms.TABLE_NAME,
+            DatabaseContract.Category.TABLE_NAME,
+            DatabaseContract.Config.TABLE_NAME
+          }) {
+        try (Cursor cursor =
+            db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                new String[] {table})) {
           if (!cursor.moveToFirst()) {
             throw new IOException("Backup is missing table: " + table);
           }
@@ -541,8 +568,8 @@ public final class DatabaseBackup {
         String[] required = requiredColumns(table, version);
         for (String column : required) {
           if (!actual.contains(column)) {
-            throw new IOException("Backup schema v" + version + " missing column: "
-                + table + "." + column);
+            throw new IOException(
+                "Backup schema v" + version + " missing column: " + table + "." + column);
           }
         }
         java.util.Set<String> requiredSet =
@@ -555,14 +582,21 @@ public final class DatabaseBackup {
         }
         if (!extras.isEmpty()) {
           java.util.Collections.sort(extras);
-          throw new IOException("Backup schema v" + version
-              + " has extra column(s) not in declared version: "
-              + String.join(", ", extras));
+          throw new IOException(
+              "Backup schema v"
+                  + version
+                  + " has extra column(s) not in declared version: "
+                  + String.join(", ", extras));
         }
       }
-      try (Cursor cursor = db.rawQuery(
-          "SELECT 1 FROM " + DatabaseContract.Category.TABLE_NAME + " WHERE "
-              + DatabaseContract.Category._ID + " = 1", null)) {
+      try (Cursor cursor =
+          db.rawQuery(
+              "SELECT 1 FROM "
+                  + DatabaseContract.Category.TABLE_NAME
+                  + " WHERE "
+                  + DatabaseContract.Category._ID
+                  + " = 1",
+              null)) {
         if (!cursor.moveToFirst()) {
           throw new IOException("Backup missing category _ID=1 (Unknown)");
         }
@@ -589,8 +623,8 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Copies the live database to the fixed app-specific backup file after
-   * flushing the WAL. Kept for legacy imports; new callers use SAF streams.
+   * Copies the live database to the fixed app-specific backup file after flushing the WAL. Kept for
+   * legacy imports; new callers use SAF streams.
    *
    * @throws IOException if external storage is unavailable or copying fails
    */
@@ -625,8 +659,8 @@ public final class DatabaseBackup {
   }
 
   /**
-   * Cheap pre-flight check used to reject obvious non-SQLite files before any
-   * copy. Full integrity and schema validation lives in {@link #validateBackup}.
+   * Cheap pre-flight check used to reject obvious non-SQLite files before any copy. Full integrity
+   * and schema validation lives in {@link #validateBackup}.
    */
   private static void verifySqliteHeader(File backupDB) throws IOException {
     try (FileInputStream in = new FileInputStream(backupDB)) {
@@ -635,7 +669,8 @@ public final class DatabaseBackup {
       while (offset < magic.length) {
         int read = in.read(magic, offset, magic.length - offset);
         if (read < 0) {
-          throw new IOException("Not a valid SQLite database backup: " + backupDB.getAbsolutePath());
+          throw new IOException(
+              "Not a valid SQLite database backup: " + backupDB.getAbsolutePath());
         }
         offset += read;
       }
@@ -644,8 +679,6 @@ public final class DatabaseBackup {
       }
     }
   }
-
-
 
   private static File tmpOf(File target) {
     return new File(target.getParentFile(), target.getName() + TMP_SUFFIX);

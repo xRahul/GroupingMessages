@@ -1,12 +1,12 @@
 package in.rahulja.groupingmessages;
 
 import android.content.Context;
-import androidx.recyclerview.widget.ListAdapter;
-import androidx.recyclerview.widget.RecyclerView;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.ListAdapter;
+import androidx.recyclerview.widget.RecyclerView;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.Collections;
 import java.util.HashSet;
@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-@SuppressWarnings("WeakerAccess") class SmsListArrayAdapter
-    extends ListAdapter<Sms, SmsListItemHolder> {
+@SuppressWarnings("WeakerAccess")
+class SmsListArrayAdapter extends ListAdapter<Sms, SmsListItemHolder> {
 
   interface OnSmsRemovedListener {
     void onSmsRemoved(Sms sms);
@@ -37,8 +37,11 @@ import java.util.Set;
     this.onSmsRemovedListener = listener;
   }
 
-  void submitSms(List<Sms> smsList, Map<String, String> contactNamesByAddress,
-      Map<Long, String> categoryNamesById, Map<Long, TrainSms.Suggestion> suggestionsById,
+  void submitSms(
+      List<Sms> smsList,
+      Map<String, String> contactNamesByAddress,
+      Map<Long, String> categoryNamesById,
+      Map<Long, TrainSms.Suggestion> suggestionsById,
       boolean reviewMode) {
 
     // resolved display names live outside the diffed item; when they change,
@@ -47,12 +50,10 @@ import java.util.Set;
         !this.contactNamesByAddress.equals(contactNamesByAddress)
             || !this.categoryNamesById.equals(categoryNamesById)
             || this.reviewMode != reviewMode;
-    this.contactNamesByAddress = contactNamesByAddress != null
-        ? contactNamesByAddress : Collections.emptyMap();
-    this.categoryNamesById = categoryNamesById != null
-        ? categoryNamesById : Collections.emptyMap();
-    this.suggestionsById = suggestionsById != null
-        ? suggestionsById : Collections.emptyMap();
+    this.contactNamesByAddress =
+        contactNamesByAddress != null ? contactNamesByAddress : Collections.emptyMap();
+    this.categoryNamesById = categoryNamesById != null ? categoryNamesById : Collections.emptyMap();
+    this.suggestionsById = suggestionsById != null ? suggestionsById : Collections.emptyMap();
     this.reviewMode = reviewMode;
 
     if (displayDataChanged) {
@@ -80,7 +81,8 @@ import java.util.Set;
 
     holder.getRegularLayout().setVisibility(View.VISIBLE);
     holder.getSwipeLayout().setVisibility(View.GONE);
-    holder.bindSms(data,
+    holder.bindSms(
+        data,
         displayNameFor(data),
         categoryNamesById.getOrDefault(data.getCategoryId(), ""),
         suggestionTextFor(data),
@@ -109,8 +111,8 @@ import java.util.Set;
       return context.getString(R.string.review_no_suggestion);
     }
     String categoryName = categoryNamesById.getOrDefault(suggestion.categoryId, "");
-    return context.getString(R.string.review_suggestion, categoryName,
-        Math.round(suggestion.score * 100));
+    return context.getString(
+        R.string.review_suggestion, categoryName, Math.round(suggestion.score * 100));
   }
 
   private String displayNameFor(Sms sms) {
@@ -127,11 +129,10 @@ import java.util.Set;
   }
 
   /**
-   * Forwards a swipe immediately to the durable batch delete/undo path in the
-   * ViewModel. Pending-removal deadline state lives in the ViewModel's saved
-   * state (snapshot + elapsed deadline), not in a Handler here; the row
-   * leaves the list when the refreshed list lands and undo is offered via
-   * Snackbar. Invalid positions (NO_POSITION or beyond count) are a no-op.
+   * Forwards a swipe immediately to the durable batch delete/undo path in the ViewModel.
+   * Pending-removal deadline state lives in the ViewModel's saved state (snapshot + elapsed
+   * deadline), not in a Handler here; the row leaves the list when the refreshed list lands and
+   * undo is offered via Snackbar. Invalid positions (NO_POSITION or beyond count) are a no-op.
    */
   public void pendingRemoval(int position) {
     if (!isValidPosition(position, getItemCount())) {
