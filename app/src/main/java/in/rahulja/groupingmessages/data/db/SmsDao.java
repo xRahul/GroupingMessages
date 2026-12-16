@@ -5,6 +5,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
+import in.rahulja.groupingmessages.data.mapping.SmsMapper;
 import in.rahulja.groupingmessages.model.Sms;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -342,7 +343,7 @@ public final class SmsDao {
             orderBy,
             limit)) {
       while (cursor != null && cursor.moveToNext()) {
-        smsList.add(Sms.fromCursor(cursor));
+        smsList.add(SmsMapper.fromCursor(cursor));
       }
     }
     return smsList;

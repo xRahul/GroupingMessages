@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Color;
 import android.util.Log;
+import in.rahulja.groupingmessages.data.mapping.CategoryMapper;
 import in.rahulja.groupingmessages.model.Category;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -44,7 +45,7 @@ public final class CategoryDao {
             null,
             DatabaseContract.Category.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
-        categories.add(Category.fromCursor(cursor));
+        categories.add(CategoryMapper.fromCursor(cursor));
       }
     }
     return categories;
@@ -66,7 +67,7 @@ public final class CategoryDao {
             null,
             null)) {
       if (cursor != null && cursor.moveToFirst()) {
-        return Category.fromCursor(cursor);
+        return CategoryMapper.fromCursor(cursor);
       }
     }
     return null;

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
+import in.rahulja.groupingmessages.data.mapping.ConfigEntryMapper;
 import in.rahulja.groupingmessages.model.ConfigEntry;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,7 +82,7 @@ public final class ConfigDao {
             null,
             DatabaseContract.Config.DEFAULT_SORT_ORDER)) {
       while (cursor != null && cursor.moveToNext()) {
-        entries.add(ConfigEntry.fromCursor(cursor));
+        entries.add(ConfigEntryMapper.fromCursor(cursor));
       }
     }
     return entries;

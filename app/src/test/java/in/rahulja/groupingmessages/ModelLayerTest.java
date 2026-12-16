@@ -6,6 +6,9 @@ import static org.junit.Assert.assertSame;
 
 import android.database.MatrixCursor;
 import in.rahulja.groupingmessages.data.db.DatabaseContract;
+import in.rahulja.groupingmessages.data.mapping.CategoryMapper;
+import in.rahulja.groupingmessages.data.mapping.ConfigEntryMapper;
+import in.rahulja.groupingmessages.data.mapping.SmsMapper;
 import in.rahulja.groupingmessages.model.Category;
 import in.rahulja.groupingmessages.model.ConfigEntry;
 import in.rahulja.groupingmessages.model.Sms;
@@ -45,7 +48,7 @@ public class ModelLayerTest {
     cursor.addRow(new Object[] {7L, "promo", -65536});
     cursor.moveToFirst();
 
-    Category category = Category.fromCursor(cursor);
+    Category category = CategoryMapper.fromCursor(cursor);
 
     assertEquals(7L, category.getId());
     assertEquals("promo", category.getName());
@@ -59,7 +62,7 @@ public class ModelLayerTest {
     cursor.addRow(new Object[] {42L, 3L, 1699999999999L, 1, 0, "+91 98765 43210", "Hi there", 0L});
     cursor.moveToFirst();
 
-    Sms sms = Sms.fromCursor(cursor);
+    Sms sms = SmsMapper.fromCursor(cursor);
 
     assertEquals(42L, sms.getId());
     assertEquals(3L, sms.getCategoryId());
@@ -78,7 +81,7 @@ public class ModelLayerTest {
     cursor.addRow(new Object[] {"last_sync", "20260823"});
     cursor.moveToFirst();
 
-    ConfigEntry entry = ConfigEntry.fromCursor(cursor);
+    ConfigEntry entry = ConfigEntryMapper.fromCursor(cursor);
 
     assertEquals("last_sync", entry.getKey());
     assertEquals("20260823", entry.getValue());
@@ -93,11 +96,12 @@ public class ModelLayerTest {
     cursor.addRow(
         new Object[] {
           original.getId(),
-          original.toContentValues().getAsString(DatabaseContract.Category.KEY_NAME),
-          original.toContentValues().getAsInteger(DatabaseContract.Category.KEY_COLOR),
+          CategoryMapper.toContentValues(original).getAsString(DatabaseContract.Category.KEY_NAME),
+          CategoryMapper.toContentValues(original)
+              .getAsInteger(DatabaseContract.Category.KEY_COLOR),
         });
     cursor.moveToFirst();
-    Category parsed = Category.fromCursor(cursor);
+    Category parsed = CategoryMapper.fromCursor(cursor);
 
     assertEquals(original.getId(), parsed.getId());
     assertEquals(original.getName(), parsed.getName());
@@ -112,16 +116,16 @@ public class ModelLayerTest {
     cursor.addRow(
         new Object[] {
           original.getId(),
-          original.toContentValues().getAsLong(DatabaseContract.Sms.KEY_CATEGORY_ID),
-          original.toContentValues().getAsLong(DatabaseContract.Sms.KEY_DATE),
-          original.toContentValues().getAsInteger(DatabaseContract.Sms.KEY_VISIBILITY),
+          SmsMapper.toContentValues(original).getAsLong(DatabaseContract.Sms.KEY_CATEGORY_ID),
+          SmsMapper.toContentValues(original).getAsLong(DatabaseContract.Sms.KEY_DATE),
+          SmsMapper.toContentValues(original).getAsInteger(DatabaseContract.Sms.KEY_VISIBILITY),
           original.getRead(),
-          original.toContentValues().getAsString(DatabaseContract.Sms.KEY_ADDRESS),
-          original.toContentValues().getAsString(DatabaseContract.Sms.KEY_BODY),
+          SmsMapper.toContentValues(original).getAsString(DatabaseContract.Sms.KEY_ADDRESS),
+          SmsMapper.toContentValues(original).getAsString(DatabaseContract.Sms.KEY_BODY),
           original.getSimilarTo(),
         });
     cursor.moveToFirst();
-    Sms parsed = Sms.fromCursor(cursor);
+    Sms parsed = SmsMapper.fromCursor(cursor);
 
     assertEquals(original.getId(), parsed.getId());
     assertEquals(original.getCategoryId(), parsed.getCategoryId());
@@ -148,7 +152,7 @@ public class ModelLayerTest {
     cursor.moveToFirst();
 
     try {
-      Sms.fromCursor(cursor);
+      SmsMapper.fromCursor(cursor);
       throw new AssertionError("expected missing body column to throw");
     } catch (IllegalArgumentException expected) {
       assertSame(IllegalArgumentException.class, expected.getClass());
