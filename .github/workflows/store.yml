@@ -143,7 +143,7 @@ jobs:
 
           sha256sum "$APK"
           if [ -f "$APK.sha256" ]; then
-            sha256sum -c "$APK.sha256"
+            (cd dist && sha256sum -c "$(basename "$APK").sha256")
           fi
 
           FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-F' 'a-f')"
